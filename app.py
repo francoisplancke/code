@@ -19,9 +19,12 @@ from flask import Flask, abort, render_template, request
 from search_interactive import LegiSearch, _format_chemin_hierarchique
 from legal.eu.ui_routes_postgres import register_eu_routes
 from legal.eu.postgres_search import EuPostgresSearch
+from client_ip import get_client_ip
+from debug_headers import register_debug_headers
 
 
 app = Flask(__name__)
+register_debug_headers(app)
 
 DSN = os.environ.get("LEGAL_DSN")
 MODEL_NAME = os.environ.get("LEGAL_EMBEDDING_MODEL") or os.environ.get("LEGAL_MODEL") or "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
@@ -238,7 +241,10 @@ def _log_search_query(query: str):
         cur.execute("""
             INSERT INTO search_query_log (query, ip_address)
             VALUES (%s, %s)
-        """, (query, request.remote_addr))
+        """, (query, get_client_ip(
+            request.headers, request.remote_addr,
+            trust_cloudfront=os.environ.get("LEGAL_TRUST_CLOUDFRONT_VIEWER_ADDRESS", "1").lower() in ("1", "true", "yes"),
+        )))
     searcher.conn.commit()
 
 
