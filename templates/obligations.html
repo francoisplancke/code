@@ -1,0 +1,22 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Catalogue des obligations candidates</title><link rel="stylesheet" href="{{ url_for('static',filename='app.css') }}">
+<style>main{max-width:1100px;margin:24px auto;padding:0 16px;font-family:system-ui}form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;background:#fff;padding:20px;border:1px solid #ddd;border-radius:12px}label{display:block;font-weight:600;font-size:.9rem}input,select{display:block;width:100%;padding:10px;margin-top:4px;box-sizing:border-box}button{padding:10px 20px;cursor:pointer}article{padding:18px;margin:14px 0;background:#fff;border:1px solid #ddd;border-radius:10px}.muted{color:#555}.notice{border-left:4px solid #ad7620;padding:12px;background:#fff5e3}.pagination{display:flex;gap:16px;margin:20px 0}@media(max-width:720px){form{grid-template-columns:1fr}}</style></head>
+<body>{% include '_corpus_nav.html' %}<main>
+<h1>Catalogue des obligations candidates</h1>
+<p class="notice">Résultats d'extraction automatique : <strong>ni avis juridique, ni confirmation d'applicabilité</strong>. Vérifiez le texte, sa date et ses conditions. Les éléments rejetés sont masqués par défaut.</p>
+<form method="get" action="{{url_for('obligation_catalog.catalog')}}">
+<label>Rechercher dans les obligations<input name="q" value="{{f.q}}" maxlength="200" placeholder="Ex. télétravail, déclaration…"></label>
+<label>Acteur soumis à l'obligation<select name="actor"><option value="">Tous les acteurs</option>{% for a in actors %}<option value="{{a.code}}" {% if f.actor==a.code %}selected{% endif %}>{{a.label}}</option>{% endfor %}</select></label>
+<label>Modalité<select name="modality"><option value="">Toutes</option>{% for v in ['OBLIGATION','PROHIBITION','PERMISSION','EXEMPTION'] %}<option value="{{v}}" {% if f.modality==v %}selected{% endif %}>{{v}}</option>{% endfor %}</select></label>
+<label>Juridiction<select name="jurisdiction"><option value="">UE et France</option><option value="EU" {% if f.jurisdiction=='EU' %}selected{% endif %}>Union européenne</option><option value="FR" {% if f.jurisdiction=='FR' %}selected{% endif %}>France</option></select></label>
+<label>Revue juridique<select name="review"><option value="">Non rejetées</option>{% for v in ['UNREVIEWED','NEEDS_REVIEW','ACCEPTED','REJECTED'] %}<option value="{{v}}" {% if f.review==v %}selected{% endif %}>{{v}}</option>{% endfor %}</select></label>
+<label>Identifiant source exact<input name="source" value="{{f.source}}" placeholder="ID de disposition UE ou version LEGI"></label>
+<button type="submit">Rechercher</button></form>
+{% if error %}<p>Catalogue temporairement indisponible. Vérifiez la migration et l'indexation.</p>{% elif not rows %}<p>Aucune obligation candidate indexée ne correspond à ces filtres.</p>{% else %}
+{% for o in rows %}<article><p class="muted">{{o.jurisdiction}} · {{o.modality}} · Revue : <strong>{{o.review_status}}</strong> · Confiance technique : {{o.confidence if o.confidence is not none else 'non renseignée'}}</p>
+<h2><a href="{{url_for('obligation_catalog.detail',obligation_id=o.obligation_id)}}">{{o.action}}</a></h2>
+<p>{% if o.actor_original %}<strong>Acteur extrait :</strong> {{o.actor_original}} · {% endif %}{% if o.object %}<strong>Objet :</strong> {{o.object}}{% endif %}</p>
+<p class="muted">Source : {{o.source_title or o.source_id}}{% if o.source_label %} — {{o.source_label}}{% endif %}</p></article>{% endfor %}{% endif %}
+<div class="pagination">{% if f.page>1 %}<a href="{{url_for('obligation_catalog.catalog',q=f.q,actor=f.actor,modality=f.modality,jurisdiction=f.jurisdiction,review=f.review,source=f.source,page=f.page-1)}}">← Précédent</a>{% endif %}
+{% if next_page %}<a href="{{url_for('obligation_catalog.catalog',q=f.q,actor=f.actor,modality=f.modality,jurisdiction=f.jurisdiction,review=f.review,source=f.source,page=f.page+1)}}">Suivant →</a>{% endif %}</div>
+</main></body></html>

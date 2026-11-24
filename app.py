@@ -100,6 +100,10 @@ searcher = LegiSearch(
 eu_searcher = EuPostgresSearch(searcher.conn)
 register_eu_routes(app, eu_searcher, searcher)
 
+# R7.5.0: read-only candidate obligation catalog.
+from legal.obligations.ui import register_obligation_routes
+register_obligation_routes(app)
+
 @app.route('/a-propos')
 def about_page():
     return render_template('about.html', active_corpus='about')
