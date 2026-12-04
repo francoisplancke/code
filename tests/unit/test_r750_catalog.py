@@ -7,7 +7,8 @@ class CatalogTests(unittest.TestCase):
         for actor in ('l’employeur','les employeurs','Tout employeur'):
             self.assertEqual(actor_codes(actor),['EMPLOYEUR'])
     def test_no_invented_actor(self):
-        for actor in ('entreprise','employeur ou salarié','exploitant de réseau',None):
+        self.assertEqual(actor_codes('entreprise'),['ENTREPRISE'])
+        for actor in ('employeur ou salarié','exploitant de réseau',None):
             self.assertEqual(actor_codes(actor),[])
     def test_normalization_unicode(self):
         self.assertEqual(actor_codes('l’autorité compétente'),['AUTORITE_COMPETENTE'])

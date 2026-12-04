@@ -1,4 +1,6 @@
 """Pure query parsing and safe SQL predicate assembly."""
+import re
+
 def _args(args):
     def allowed(name, choices):
         v = (args.get(name) or '').strip()
@@ -6,8 +8,7 @@ def _args(args):
     try: page = max(1, min(int(args.get('page','1')), 10000))
     except ValueError: page = 1
     return dict(q=(args.get('q') or '').strip()[:200],
-                actor=allowed('actor', {'EMPLOYEUR','SALARIE','FABRICANT','IMPORTATEUR','DISTRIBUTEUR',
-                    'EXPLOITANT','PRESTATAIRE','AUTORITE_COMPETENTE','COLLECTIVITE','CONSOMMATEUR'}),
+                actor=(args.get('actor') or '') if re.fullmatch(r'[A-Z][A-Z0-9_]{0,127}',args.get('actor') or '') else '',
                 modality=allowed('modality',{'OBLIGATION','PROHIBITION','PERMISSION','EXEMPTION'}),
                 jurisdiction=allowed('jurisdiction',{'EU','FR'}),
                 review=allowed('review',{'UNREVIEWED','ACCEPTED','NEEDS_REVIEW','REJECTED'}),

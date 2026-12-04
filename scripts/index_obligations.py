@@ -9,6 +9,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from legal.obligations.catalog import INDEX_VERSION, MAPPING_VERSION, actor_codes, flatten_json_list, search_document, source_parts
 
+from legal.obligations.actor_ontology import record_dynamic, Ontology
+
 SELECT = '''
 SELECT o.obligation_id,o.jurisdiction,o.modality,o.review_status,o.confidence,
  o.actor,o.action,o.object,o.conditions,o.exceptions,o.source_checksum,
@@ -60,6 +62,7 @@ def index_batch(conn, last: str, batch_size: int) -> tuple[str, int]:
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(SELECT, (last, batch_size))
         rows = cur.fetchall()
+    ontology = Ontology.load(conn)
     for row in rows:
         source_id, label, title, kind, date = source_parts(row)
         params = (row['obligation_id'],row['jurisdiction'],row['modality'],row['review_status'],row['confidence'],
@@ -69,10 +72,11 @@ def index_batch(conn, last: str, batch_size: int) -> tuple[str, int]:
         conn.execute(UPSERT, params)
         # Preserve manual actor mappings; only rebuild RULE mappings.
         conn.execute("DELETE FROM legal_obligation_actor WHERE obligation_id=%s AND method='RULE'",(row['obligation_id'],))
-        for code in actor_codes(row['actor']):
+        result = record_dynamic(conn, row, ontology)
+        for code in ([result.actor_code] if result.actor_code else []):
             conn.execute('''INSERT INTO legal_obligation_actor(obligation_id,actor_code,method,mapping_version)
                 VALUES (%s,%s,'RULE',%s) ON CONFLICT (obligation_id,actor_code) DO NOTHING''',
-                (row['obligation_id'],code,MAPPING_VERSION))
+                (row['obligation_id'],code,ontology.version))
     return (str(rows[-1]['obligation_id']) if rows else last),len(rows)
 
 def main(argv=None):

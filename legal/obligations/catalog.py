@@ -1,37 +1,13 @@
 """R7.5.0: deterministic, replayable indexing of *candidate* obligations."""
 from __future__ import annotations
-import re
-import unicodedata
+from .actor_ontology import CONCEPTS, VERSION as MAPPING_VERSION, classify, normalize
 
-INDEX_VERSION = 'r7.5.0-index-v1'
-MAPPING_VERSION = 'r7.5.0-actors-v1'
-
-# Intentionally conservative: no fuzzy or substring role inference.
-ACTOR_ALIASES = {
-    'EMPLOYEUR': ('employeur', 'employeurs', 'l employeur', 'les employeurs', 'tout employeur', 'un employeur'),
-    'SALARIE': ('salarie', 'salaries', 'le salarie', 'les salaries', 'tout salarie'),
-    'FABRICANT': ('fabricant', 'fabricants', 'le fabricant', 'les fabricants', 'tout fabricant'),
-    'IMPORTATEUR': ('importateur', 'importateurs', 'l importateur', 'les importateurs'),
-    'DISTRIBUTEUR': ('distributeur', 'distributeurs', 'le distributeur', 'les distributeurs'),
-    'EXPLOITANT': ('exploitant', 'exploitants', 'l exploitant', 'les exploitants'),
-    'PRESTATAIRE': ('prestataire', 'prestataires', 'le prestataire', 'les prestataires'),
-    'AUTORITE_COMPETENTE': ('autorite competente', 'l autorite competente', 'les autorites competentes'),
-    'COLLECTIVITE': ('collectivite territoriale', 'collectivites territoriales', 'la collectivite territoriale'),
-    'CONSOMMATEUR': ('consommateur', 'consommateurs', 'le consommateur', 'les consommateurs'),
-}
-
-def normalize(value: str | None) -> str:
-    if not value:
-        return ''
-    value = ''.join(ch for ch in unicodedata.normalize('NFKD', value.lower()) if not unicodedata.combining(ch))
-    return ' '.join(re.findall(r'[a-z0-9]+', value))
-
-_ALIAS_MAP = {normalize(alias): code for code, aliases in ACTOR_ALIASES.items() for alias in aliases}
+INDEX_VERSION = 'r7.6.2-index-v1'
+ACTOR_ALIASES = {code: data[2] for code,data in CONCEPTS.items()}
 
 def actor_codes(value: str | None) -> list[str]:
-    """Only unambiguous, exact actor phrases; unknowns remain unmapped."""
-    code = _ALIAS_MAP.get(normalize(value))
-    return [code] if code else []
+    result = classify(value)
+    return [result.actor_code] if result.actor_code else []
 
 
 def flatten_json_list(value) -> str:

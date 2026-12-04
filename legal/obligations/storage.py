@@ -6,7 +6,7 @@ from .extract import checksum, PIPELINE_VERSION, PROMPT_VERSION, deterministic, 
 
 
 def extract_and_store(conn, *, jurisdiction: str, source_id: str, source_text: str,
-                      mode: str = 'deterministic', chat_fn=None, provider=None, model=None):
+                      mode: str = 'deterministic', chat_fn=None, provider=None, model=None, attempt_id=None):
     """One run per source. Caller owns connection; errors roll back the whole run.
 
     Do not use this function inside a larger uncommitted transaction.
@@ -31,7 +31,7 @@ def extract_and_store(conn, *, jurisdiction: str, source_id: str, source_text: s
             conn.execute('''INSERT INTO legal_obligation_run
                 (run_id,pipeline_version,extractor_kind,provider,model,prompt_version,parameters)
                 VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb)''',
-                (run_id, PIPELINE_VERSION,kind,provider,model,PROMPT_VERSION if mode != 'deterministic' else None,
+                (run_id, "r7.6.0-v1" if attempt_id else PIPELINE_VERSION,kind,provider,model,PROMPT_VERSION if mode != 'deterministic' else None,
                  json.dumps({'mode':mode,'source_jurisdiction':jurisdiction,'source_id':source_id})))
             diagnostics = {'candidates': 0, 'rejected': 0, 'rejections': []}
             llm_items = []
@@ -43,7 +43,7 @@ def extract_and_store(conn, *, jurisdiction: str, source_id: str, source_text: s
             count = 0
             for item in items:
                 ob = item.obligation
-                key = (ob['span_start'], ob['span_end'], ob['modality'], ob['action'])
+                key = json.dumps(ob, sort_keys=True, ensure_ascii=False)
                 if key in seen:
                     continue
                 seen.add(key)
@@ -71,6 +71,10 @@ def extract_and_store(conn, *, jurisdiction: str, source_id: str, source_text: s
             conn.execute("""UPDATE legal_obligation_run
                 SET status=%s, finished_at=now(), parameters=parameters || %s::jsonb
                 WHERE run_id=%s""", (run_status, json.dumps({'outcome': outcome, 'validation': diagnostics}), run_id))
+            if attempt_id is not None:
+                conn.execute("""UPDATE legal_extraction_attempt SET run_id=%s,status=%s,
+                    validation=%s::jsonb,candidate_count=%s,finished_at=now() WHERE attempt_id=%s""",
+                    (run_id,outcome,json.dumps(diagnostics),count,attempt_id))
         return {'run_id':str(run_id),'obligations':count,'mode':mode,'source_checksum':checksum(source_text),
                 'outcome': outcome, 'candidates': diagnostics['candidates'], 'rejected': diagnostics['rejected']}
     except Exception:

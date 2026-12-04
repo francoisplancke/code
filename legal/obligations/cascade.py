@@ -7,9 +7,7 @@ import json
 import re
 from urllib.error import HTTPError
 
-from legal.llm.providers import _provider_config, chat
-from legal.obligations.extract import checksum, llm_extract
-from legal.obligations.storage import extract_and_store
+from legal.obligations.extract import checksum
 
 POLICY_VERSION = 'r7.4.3.2-silver-v1'
 
@@ -60,20 +58,6 @@ def compare(local, reference, *, local_valid=True, reference_valid=True):
             'local_only': len(a - b), 'reference_only': len(b - a)}
 
 
-def _extract(text, provider):
-    config = _provider_config(provider)
-    def call(messages, *, temperature=0):
-        return chat(messages, config=config, temperature=temperature)
-    # Single network call: capture the exact request issued by llm_extract.
-    cache = {}
-    def recording_call(messages, *, temperature=0):
-        if "response" not in cache:
-            cache["response"] = call(messages, temperature=temperature)
-        return cache["response"]
-    items, _ = llm_extract(text, recording_call)
-    return items, recording_call, config
-
-
 def _claim(conn, jurisdiction, source_id, digest, *, retry_failed=False):
     key = (jurisdiction, source_id, digest, POLICY_VERSION)
     with conn.transaction():
@@ -122,39 +106,19 @@ def process_source(conn, *, jurisdiction, source_id, source_text, retry_failed=F
         return {'status':'SKIPPED', 'source_id':str(source_id)}
     details = {'models': {}, 'comparison': None}
     try:
-        # The storage API currently performs its LLM call inside a DB transaction.
-        # This worker is sequential; future version should separate inference and persistence.
+        from .cache import cached_attempt as run_attempt
         extracted = {}
         for provider in ('local', 'deepseek'):
-            try:
-                items, call, config = _extract(source_text, provider)
-            except Exception as exc:
-                if provider != 'local' or is_credit_error(exc):
-                    raise
-                # Local malformed output/unavailable: escalate rather than abort.
-                extracted[provider] = []
-                details['models'][provider] = {'uncertain': True, 'error': type(exc).__name__}
-                continue
-            extracted[provider] = items
-            result = extract_and_store(conn, jurisdiction=jurisdiction, source_id=str(source_id),
-                                       source_text=source_text, mode='llm', chat_fn=call,
-                                       provider=provider, model=config.model)
-            details['models'][provider] = {'run_id':result['run_id'], 'outcome':result['outcome'],
-                                            'obligations':result['obligations']}
-            if result['outcome'] in ('FAILED_VALIDATION','PARTIAL'):
-                details['models'][provider]['uncertain'] = True
+            extracted[provider], details['models'][provider] = run_attempt(
+                conn,jurisdiction=jurisdiction,source_id=str(source_id),source_text=source_text,provider=provider)
         valid = lambda provider: details['models'].get(provider, {}).get('outcome') in ('SUCCESS', 'EMPTY')
         comparison = compare(extracted['local'], extracted['deepseek'],
                              local_valid=valid('local'), reference_valid=valid('deepseek'))
         uncertain = any(x.get('uncertain') for x in details['models'].values())
         if comparison['agreement'] != 'EXACT_FIELDS' or uncertain:
-            items, call, config = _extract(source_text, 'gemini')
+            items, details['models']['gemini'] = run_attempt(
+                conn,jurisdiction=jurisdiction,source_id=str(source_id),source_text=source_text,provider='gemini')
             extracted['gemini'] = items
-            result = extract_and_store(conn, jurisdiction=jurisdiction, source_id=str(source_id),
-                                       source_text=source_text, mode='llm', chat_fn=call,
-                                       provider='gemini', model=config.model)
-            details['models']['gemini'] = {'run_id':result['run_id'], 'outcome':result['outcome'],
-                                           'obligations':result['obligations']}
             comparison['gemini_vs_deepseek'] = compare(items, extracted['deepseek'],
                 local_valid=valid('gemini'), reference_valid=valid('deepseek'))
             comparison['gemini_vs_local'] = compare(items, extracted['local'],
@@ -167,12 +131,12 @@ def process_source(conn, *, jurisdiction, source_id, source_text, retry_failed=F
         usable = (valid('deepseek') and
                   (comparison['agreement'] == 'EXACT_FIELDS' or
                    comparison['agreement'] == 'GEMINI_SUPPORTS_DEEPSEEK'))
-        status = 'COMPLETED' if usable else 'NEEDS_REVIEW'
+        status = 'COMPLETED' if usable else 'NEEDS_REVIEW' if any(x.get('outcome') in ('SUCCESS','EMPTY','PARTIAL') for x in details['models'].values()) else 'FAILED'
         details['reference_usable'] = usable
         _update(conn, key, status, details=details)
         return {'status':status, 'source_id':str(source_id), **details}
     except Exception as exc:
-        if is_credit_error(exc):
+        if isinstance(exc, CreditExhausted) or is_credit_error(exc):
             _update(conn, key, 'CREDIT_EXHAUSTED', details=details,
                     error='Provider billing/quota exhausted')
             raise CreditExhausted('ALERTE: crédit/quota DeepSeek ou Gemini épuisé; arrêt immédiat') from exc

@@ -129,6 +129,8 @@ def llm_extract(text: str, chat_fn: Callable, *, max_chars: int = 12000, diagnos
     anchored = {'EXACT': 0, 'TYPOGRAPHY': 0}
     for index, item in enumerate(data['obligations']):
         try:
+            if not isinstance(item, dict):
+                raise ObligationValidationError('candidate must be an object')
             anchored_item, method = resolve_citation(text, item)
             normalized = validate_obligation(anchored_item, source_text=text)
             anchored[method] += 1

@@ -22,7 +22,7 @@ def main():
         parser.error('DATABASE_DSN or LEGAL_DSN required')
     table, id_col, text_col = (('eu_provision','provision_id','text') if args.jurisdiction == 'EU'
                                else ('version','id','contenu'))
-    with psycopg.connect(dsn) as conn:
+    with psycopg.connect(dsn, autocommit=True) as conn:
         if args.source_id:
             rows = conn.execute(f'''SELECT {id_col}::text,{text_col} FROM {table}
                 WHERE {id_col}::text = ANY(%s) AND {text_col} IS NOT NULL
