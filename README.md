@@ -28,6 +28,51 @@ Le rapprochement exploratoire UE–France et la consolidation des assertions ré
 
 Le corpus français repose sur `corpus`, `texte`, `unite`, `version` et `relation_juridique`. Le corpus européen utilise `eu_act` et `eu_provision`, dont le vecteur de recherche est indexé en GIN. La couche [legal/llm/](legal/llm/) reste indépendante de l’ingestion. Les fournisseurs et les conditions d’exécution dépendent du pipeline utilisé. Les trois commandes de build fonctionnent sans clés LLM.
 
+### Du corpus aux assertions
+
+```mermaid
+flowchart TD
+    corpus["Versions des textes UE et FR"] --> extraction["Extraction des obligations candidates"]
+    corpus --> recherche["Recherche documentaire Flask"]
+    extraction --> agents["Opérations spécialisées par source"]
+    extraction --> paires["Appariement exploratoire UE–FR"]
+    extraction --> projection["Projection des assertions"]
+    agents --> projection
+    projection --> consolidation["Consolidation et publication des groupes"]
+```
+
+[build.py](build.py) pilote les imports. L’enrichissement NIM produit des artefacts de découverte et de métadonnées. L’interface [Flask](app.py) et les scripts d’analyse interrogent PostgreSQL. [L’appariement UE–France](legal/obligations/pairing.py) prend des versions françaises fournies par l’opérateur, vérifie les citations et classe des paires candidates à partir de signaux lexicaux. Le dossier juridique de bout en bout doit encore relier ces paires à une procédure, à un scénario de simplification et à son coût.
+
+### Agents et opérations spécialisées
+
+Le terme « agent » désigne ici une opération LLM à périmètre défini. Les six opérations partagent le même moteur. Chaque tâche possède un instantané d’entrée, des consignes, un schéma de sortie et un budget. [Le planificateur et le registre des opérations](legal/obligations/specialized.py) définissent ce qui est soumis au modèle.
+
+| Opération | Entrée et résultat attendu |
+|---|---|
+| `CANDIDATE_REVIEW` | Un candidat et son texte source. Indique si le candidat est étayé, discutable ou indéterminé, avec justification et citation. |
+| `ACTOR_RESOLUTION` | Un candidat et le contexte ontologique. Propose les acteurs et leurs rôles, avec les conditions, codes et liens AND/OR lorsqu’ils sont renseignés. |
+| `CONDITION_CHECK` | Un candidat. Examine les conditions et exceptions et indique si elles sont étayées. |
+| `PAIR_RELATION` | Deux candidats présélectionnés dans une même source. Propose une relation entre eux avec une justification et une citation. |
+| `GAP_DETECTION` | Une disposition et ses candidats. Signale des prescriptions potentiellement omises. Une liste vide signifie qu’aucune omission n’a été détectée. |
+| `REFERENCE_RESOLUTION` | Le texte source. Repère les renvois et formule des demandes de recherche. La récupération et l’examen des textes cibles restent à réaliser. |
+
+En amont, [la campagne d’extraction](scripts/extract_corpus_campaign.py) alimente les candidats. [La cascade](legal/obligations/cascade.py) compare les extractions du modèle local et de DeepSeek, puis peut solliciter Gemini selon le résultat. [L’agent historique de réconciliation](scripts/reconcile_legal_sources.py) reste disponible pour examiner plusieurs candidats et rapprochements sur une même source.
+
+### Implémentation de l’exécution
+
+1. **Instantané et plan.** [reconciliation.py](legal/obligations/reconciliation.py) charge le texte, son checksum, les candidats et l’ontologie. [specialized.py](legal/obligations/specialized.py) instancie les tâches. Les rapprochements déjà détectés et les signaux de preuve alimentent la présélection des paires.
+2. **Exécution locale.** [run_specialized_agents.py](scripts/run_specialized_agents.py) simule par défaut et lance les tâches locales avec `--execute`. [constrained_runner.py](legal/obligations/constrained_runner.py) contrôle le budget de contexte puis réutilise, si disponible, une tentative compatible avec l’empreinte de la tâche. Cette empreinte inclut notamment le prompt, le schéma, le modèle et sa révision déclarée.
+3. **Réponse et validation.** Le moteur journalise la tentative dans `legal_agent_operation_attempt` et conserve la réponse brute avant validation. [constrained.py](legal/obligations/constrained.py) contrôle la structure, les identifiants et les preuves textuelles. Une sortie partielle conserve ses éléments exploitables. La portée juridique des passages reste soumise à revue.
+4. **Escalade planifiée.** [plan_agent_escalation.py](scripts/plan_agent_escalation.py) prépare les tâches selon les diagnostics, avec `LOCAL_ONLY` par défaut. [process_agent_queue.py](scripts/process_agent_queue.py) traite la file. [agent_worker.py](legal/obligations/agent_worker.py) vérifie que l’instantané est toujours compatible avant d’exécuter une tâche, avec autorisation et plafonds explicites pour DeepSeek et Gemini.
+5. **Projection et consolidation hors ligne.** [assertion_storage.py](legal/obligations/assertion_storage.py) projette les champs extraits et les observations éligibles dans `legal_obligation_assertion`, avec provenance et état documentaire. [assertion_grouping.py](legal/obligations/assertion_grouping.py) regroupe par juridiction, source, checksum, candidat et dimension. [consolidation_storage.py](legal/obligations/consolidation_storage.py) conserve les instantanés et publie les pointeurs des groupes courants. Cette étape fonctionne sans appel LLM.
+
+Pour prévisualiser les tâches de revue d’une version LEGI existante, renseigner `PILOT_FR` et la connexion PostgreSQL, puis lancer depuis la racine du dépôt.
+
+```bash
+PYTHONPATH=. python scripts/run_specialized_agents.py \
+  --jurisdiction FR --source-id "$PILOT_FR" --operation CANDIDATE_REVIEW --limit 3
+```
+
 ## Prérequis
 
 - Python 3.11+ ;
