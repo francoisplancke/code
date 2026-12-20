@@ -5,8 +5,31 @@ import uuid
 from .extract import checksum, PIPELINE_VERSION, PROMPT_VERSION, deterministic, llm_extract
 
 
+def insert_obligation(conn, *, run_id, jurisdiction, source_id, source_checksum, ob,
+                      extractor, confidence=None, raw_output=None, review_status='UNREVIEWED'):
+    obligation_id = uuid.uuid4()
+    conn.execute('''INSERT INTO legal_obligation
+      (obligation_id,run_id,jurisdiction,legi_version_id,eu_provision_id,
+       source_checksum,source_excerpt,span_start,span_end,actor,modality,
+       action,object,conditions,exceptions,deadline,frequency,threshold,
+       territorial_scope,temporal_scope,confidence,evidence,raw_output,review_status)
+      VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,
+              %s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s)''',
+      (obligation_id,run_id,jurisdiction,source_id if jurisdiction=='FR' else None,
+       source_id if jurisdiction=='EU' else None,source_checksum,ob['source_excerpt'],
+       ob['span_start'],ob['span_end'],ob['actor'],ob['modality'],ob['action'],
+       ob['object'],json.dumps(ob['conditions']),json.dumps(ob['exceptions']),
+       ob['deadline'],ob['frequency'],ob['threshold'],ob['territorial_scope'],
+       ob['temporal_scope'],confidence,
+       json.dumps([{'source_excerpt':ob['source_excerpt'],'span_start':ob['span_start'],
+                    'span_end':ob['span_end'],'extractor':extractor}]),
+       json.dumps(raw_output) if raw_output is not None else None, review_status))
+    return obligation_id
+
+
 def extract_and_store(conn, *, jurisdiction: str, source_id: str, source_text: str,
-                      mode: str = 'deterministic', chat_fn=None, provider=None, model=None, attempt_id=None):
+                      mode: str = 'deterministic', chat_fn=None, provider=None, model=None, attempt_id=None,
+                      pipeline_version=None):
     """One run per source. Caller owns connection; errors roll back the whole run.
 
     Do not use this function inside a larger uncommitted transaction.
@@ -31,7 +54,7 @@ def extract_and_store(conn, *, jurisdiction: str, source_id: str, source_text: s
             conn.execute('''INSERT INTO legal_obligation_run
                 (run_id,pipeline_version,extractor_kind,provider,model,prompt_version,parameters)
                 VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb)''',
-                (run_id, "r7.6.0-v1" if attempt_id else PIPELINE_VERSION,kind,provider,model,PROMPT_VERSION if mode != 'deterministic' else None,
+                (run_id, pipeline_version or ("r7.6.0-v1" if attempt_id else PIPELINE_VERSION),kind,provider,model,PROMPT_VERSION if mode != 'deterministic' else None,
                  json.dumps({'mode':mode,'source_jurisdiction':jurisdiction,'source_id':source_id})))
             diagnostics = {'candidates': 0, 'rejected': 0, 'rejections': []}
             llm_items = []
@@ -47,22 +70,9 @@ def extract_and_store(conn, *, jurisdiction: str, source_id: str, source_text: s
                 if key in seen:
                     continue
                 seen.add(key)
-                conn.execute('''INSERT INTO legal_obligation
-                  (obligation_id,run_id,jurisdiction,legi_version_id,eu_provision_id,
-                   source_checksum,source_excerpt,span_start,span_end,actor,modality,
-                   action,object,conditions,exceptions,deadline,frequency,threshold,
-                   territorial_scope,temporal_scope,confidence,evidence,raw_output)
-                  VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,
-                          %s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb)''',
-                  (uuid.uuid4(),run_id,jurisdiction,source_id if jurisdiction=='FR' else None,
-                   source_id if jurisdiction=='EU' else None,checksum(source_text),ob['source_excerpt'],
-                   ob['span_start'],ob['span_end'],ob['actor'],ob['modality'],ob['action'],
-                   ob['object'],json.dumps(ob['conditions']),json.dumps(ob['exceptions']),
-                   ob['deadline'],ob['frequency'],ob['threshold'],ob['territorial_scope'],
-                   ob['temporal_scope'],item.confidence,
-                   json.dumps([{'source_excerpt':ob['source_excerpt'],'span_start':ob['span_start'],
-                                'span_end':ob['span_end'],'extractor':item.extractor}]),
-                   json.dumps(item.raw_output) if item.raw_output is not None else None))
+                insert_obligation(conn, run_id=run_id, jurisdiction=jurisdiction, source_id=source_id,
+                                  source_checksum=checksum(source_text), ob=ob, extractor=item.extractor,
+                                  confidence=item.confidence, raw_output=item.raw_output)
                 count += 1
             run_status = 'FAILED' if diagnostics['candidates'] > 0 and not llm_items and mode == 'llm' else 'SUCCEEDED'
             outcome = ('FAILED_VALIDATION' if run_status == 'FAILED' else

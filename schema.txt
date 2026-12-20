@@ -1,0 +1,542 @@
+                   table_name                   |        column_name        |        data_type         | is_nullable |                column_default                
+------------------------------------------------+---------------------------+--------------------------+-------------+----------------------------------------------
+ analysis_run                                   | id                        | uuid                     | NO          | 
+ analysis_run                                   | analyzer                  | text                     | NO          | 
+ analysis_run                                   | analyzer_version          | text                     | NO          | 
+ analysis_run                                   | target_version_id         | uuid                     | YES         | 
+ analysis_run                                   | input_checksum            | text                     | NO          | 
+ analysis_run                                   | parameters                | jsonb                    | NO          | '{}'::jsonb
+ analysis_run                                   | fingerprint_sha256        | text                     | NO          | 
+ analysis_run                                   | status                    | text                     | NO          | 'PENDING'::text
+ analysis_run                                   | started_at                | timestamp with time zone | NO          | now()
+ analysis_run                                   | finished_at               | timestamp with time zone | YES         | 
+ analysis_run                                   | error                     | text                     | YES         | 
+ analysis_run                                   | metadata                  | jsonb                    | NO          | '{}'::jsonb
+ corpus                                         | id                        | uuid                     | NO          | 
+ corpus                                         | code                      | text                     | NO          | 
+ corpus                                         | nom                       | text                     | NO          | 
+ corpus                                         | source_url                | text                     | YES         | 
+ corpus                                         | source_archive            | text                     | YES         | 
+ corpus                                         | imported_at               | timestamp with time zone | NO          | now()
+ corpus                                         | metadata                  | jsonb                    | NO          | '{}'::jsonb
+ embedding_model                                | id                        | bigint                   | NO          | nextval('embedding_model_id_seq'::regclass)
+ embedding_model                                | name                      | text                     | NO          | 
+ embedding_model                                | dimension                 | integer                  | NO          | 
+ embedding_model                                | normalize                 | boolean                  | NO          | true
+ embedding_model                                | created_at                | timestamp with time zone | NO          | now()
+ embedding_model                                | metadata                  | jsonb                    | NO          | '{}'::jsonb
+ eu_act                                         | celex                     | text                     | NO          | 
+ eu_act                                         | cellar_uuid               | text                     | YES         | 
+ eu_act                                         | eli                       | text                     | YES         | 
+ eu_act                                         | act_type                  | text                     | YES         | 
+ eu_act                                         | title                     | text                     | YES         | 
+ eu_act                                         | document_date             | date                     | YES         | 
+ eu_act                                         | legal_status              | text                     | YES         | 
+ eu_act                                         | metadata                  | jsonb                    | NO          | '{}'::jsonb
+ eu_provision                                   | provision_id              | text                     | NO          | 
+ eu_provision                                   | celex                     | text                     | NO          | 
+ eu_provision                                   | cellar_uuid               | text                     | YES         | 
+ eu_provision                                   | parent_id                 | text                     | YES         | 
+ eu_provision                                   | kind                      | text                     | NO          | 
+ eu_provision                                   | label                     | text                     | YES         | 
+ eu_provision                                   | logical_path              | text                     | YES         | 
+ eu_provision                                   | text                      | text                     | NO          | 
+ eu_provision                                   | metadata                  | jsonb                    | NO          | '{}'::jsonb
+ eu_provision                                   | search_vector             | tsvector                 | YES         | 
+ finding                                        | id                        | uuid                     | NO          | 
+ finding                                        | analysis_run_id           | uuid                     | YES         | 
+ finding                                        | obligation_id             | uuid                     | NO          | 
+ finding                                        | type                      | text                     | NO          | 
+ finding                                        | severity                  | double precision         | NO          | 
+ finding                                        | confidence                | double precision         | NO          | 
+ finding                                        | analyzer                  | text                     | NO          | 
+ finding                                        | analyzer_version          | text                     | NO          | 
+ finding                                        | created_at                | timestamp with time zone | NO          | now()
+ finding                                        | metadata                  | jsonb                    | NO          | '{}'::jsonb
+ finding_evidence                               | id                        | uuid                     | NO          | 
+ finding_evidence                               | finding_id                | uuid                     | NO          | 
+ finding_evidence                               | version_id                | uuid                     | NO          | 
+ finding_evidence                               | start_offset              | integer                  | NO          | 
+ finding_evidence                               | end_offset                | integer                  | NO          | 
+ finding_evidence                               | quote                     | text                     | YES         | 
+ finding_evidence                               | kind                      | text                     | NO          | 'SOURCE_TEXT'::text
+ finding_evidence                               | metadata                  | jsonb                    | NO          | '{}'::jsonb
+ finding_evidence                               | created_at                | timestamp with time zone | NO          | now()
+ import_log                                     | id                        | bigint                   | NO          | nextval('import_log_id_seq'::regclass)
+ import_log                                     | corpus_id                 | uuid                     | NO          | 
+ import_log                                     | source                    | text                     | NO          | 
+ import_log                                     | started_at                | timestamp with time zone | NO          | now()
+ import_log                                     | finished_at               | timestamp with time zone | YES         | 
+ import_log                                     | stats                     | jsonb                    | NO          | '{}'::jsonb
+ legal_actor_alias                              | alias_key                 | text                     | NO          | 
+ legal_actor_alias                              | jurisdiction              | text                     | NO          | '*'::text
+ legal_actor_alias                              | actor_code                | text                     | NO          | 
+ legal_actor_alias                              | qualifier                 | text                     | YES         | 
+ legal_actor_definition                         | actor_code                | text                     | NO          | 
+ legal_actor_definition                         | jurisdiction              | text                     | NO          | 
+ legal_actor_definition                         | source_id                 | text                     | NO          | 
+ legal_actor_definition                         | source_checksum           | text                     | NO          | 
+ legal_actor_definition                         | definition                | text                     | NO          | 
+ legal_actor_normalization                      | normalization_id          | bigint                   | NO          | 
+ legal_actor_normalization                      | obligation_id             | uuid                     | NO          | 
+ legal_actor_normalization                      | mapping_version           | text                     | NO          | 
+ legal_actor_normalization                      | source_checksum           | text                     | NO          | 
+ legal_actor_normalization                      | actor_original            | text                     | YES         | 
+ legal_actor_normalization                      | status                    | text                     | NO          | 
+ legal_actor_normalization                      | actor_code                | text                     | YES         | 
+ legal_actor_normalization                      | legal_role                | text                     | NO          | 
+ legal_actor_normalization                      | evidence                  | jsonb                    | NO          | 
+ legal_actor_normalization                      | created_at                | timestamp with time zone | NO          | now()
+ legal_actor_normalization                      | diagnostic_code           | text                     | YES         | 
+ legal_actor_proposal                           | attempt_id                | uuid                     | NO          | 
+ legal_actor_proposal                           | obligation_id             | uuid                     | NO          | 
+ legal_actor_proposal                           | fingerprint               | text                     | NO          | 
+ legal_actor_proposal                           | model                     | text                     | NO          | 
+ legal_actor_proposal                           | status                    | text                     | NO          | 
+ legal_actor_proposal                           | input                     | jsonb                    | NO          | 
+ legal_actor_proposal                           | raw_response              | text                     | YES         | 
+ legal_actor_proposal                           | proposal                  | jsonb                    | YES         | 
+ legal_actor_proposal                           | error_type                | text                     | YES         | 
+ legal_actor_proposal                           | created_at                | timestamp with time zone | NO          | now()
+ legal_actor_ref                                | code                      | text                     | NO          | 
+ legal_actor_ref                                | label                     | text                     | NO          | 
+ legal_actor_ref                                | description               | text                     | YES         | 
+ legal_actor_ref                                | actor_category            | text                     | YES         | 
+ legal_actor_relation                           | source_code               | text                     | NO          | 
+ legal_actor_relation                           | target_code               | text                     | NO          | 
+ legal_actor_relation                           | relation_type             | text                     | NO          | 
+ legal_actor_relation                           | evidence                  | jsonb                    | NO          | 
+ legal_agent_observation_comparison             | fingerprint               | text                     | NO          | 
+ legal_agent_observation_comparison             | jurisdiction              | text                     | NO          | 
+ legal_agent_observation_comparison             | source_id                 | text                     | NO          | 
+ legal_agent_observation_comparison             | source_checksum           | text                     | NO          | 
+ legal_agent_observation_comparison             | comparison_version        | text                     | NO          | 
+ legal_agent_observation_comparison             | result                    | jsonb                    | NO          | 
+ legal_agent_observation_comparison             | created_at                | timestamp with time zone | NO          | now()
+ legal_agent_operation_attempt                  | attempt_id                | uuid                     | NO          | 
+ legal_agent_operation_attempt                  | fingerprint               | text                     | NO          | 
+ legal_agent_operation_attempt                  | jurisdiction              | text                     | NO          | 
+ legal_agent_operation_attempt                  | source_id                 | text                     | NO          | 
+ legal_agent_operation_attempt                  | source_checksum           | text                     | NO          | 
+ legal_agent_operation_attempt                  | operation                 | text                     | NO          | 
+ legal_agent_operation_attempt                  | input                     | jsonb                    | NO          | 
+ legal_agent_operation_attempt                  | status                    | text                     | NO          | 
+ legal_agent_operation_attempt                  | budget                    | jsonb                    | YES         | 
+ legal_agent_operation_attempt                  | raw_response              | text                     | YES         | 
+ legal_agent_operation_attempt                  | metadata                  | jsonb                    | YES         | 
+ legal_agent_operation_attempt                  | result                    | jsonb                    | YES         | 
+ legal_agent_operation_attempt                  | started_at                | timestamp with time zone | NO          | now()
+ legal_agent_operation_attempt                  | finished_at               | timestamp with time zone | YES         | 
+ legal_agent_queue                              | fingerprint               | text                     | NO          | 
+ legal_agent_queue                              | jurisdiction              | text                     | NO          | 
+ legal_agent_queue                              | source_id                 | text                     | NO          | 
+ legal_agent_queue                              | source_checksum           | text                     | NO          | 
+ legal_agent_queue                              | operation                 | text                     | NO          | 
+ legal_agent_queue                              | provider                  | text                     | NO          | 
+ legal_agent_queue                              | motive                    | text                     | NO          | 
+ legal_agent_queue                              | policy                    | text                     | NO          | 
+ legal_agent_queue                              | policy_version            | text                     | NO          | 
+ legal_agent_queue                              | priority                  | integer                  | NO          | 
+ legal_agent_queue                              | status                    | text                     | NO          | 'PLANNED'::text
+ legal_agent_queue                              | payload                   | jsonb                    | NO          | 
+ legal_agent_queue                              | created_at                | timestamp with time zone | NO          | now()
+ legal_agent_queue_execution                    | fingerprint               | text                     | NO          | 
+ legal_agent_queue_execution                    | attempt_id                | uuid                     | YES         | 
+ legal_agent_queue_execution                    | status                    | text                     | NO          | 
+ legal_agent_queue_execution                    | provider                  | text                     | NO          | 
+ legal_agent_queue_execution                    | reserved_tokens           | bigint                   | NO          | 0
+ legal_agent_queue_execution                    | reserved_cost             | numeric                  | NO          | 0
+ legal_agent_queue_execution                    | details                   | jsonb                    | NO          | '{}'::jsonb
+ legal_agent_queue_execution                    | created_at                | timestamp with time zone | NO          | now()
+ legal_agent_queue_execution                    | finished_at               | timestamp with time zone | YES         | 
+ legal_agent_revalidation                       | attempt_id                | uuid                     | NO          | 
+ legal_agent_revalidation                       | validator_version         | text                     | NO          | 
+ legal_agent_revalidation                       | raw_sha256                | text                     | NO          | 
+ legal_agent_revalidation                       | result                    | jsonb                    | NO          | 
+ legal_agent_revalidation                       | created_at                | timestamp with time zone | NO          | now()
+ legal_agent_semantic_diagnostic                | attempt_id                | uuid                     | NO          | 
+ legal_agent_semantic_diagnostic                | diagnostic_version        | text                     | NO          | 
+ legal_agent_semantic_diagnostic                | fingerprint               | text                     | NO          | 
+ legal_agent_semantic_diagnostic                | risks                     | jsonb                    | NO          | 
+ legal_agent_semantic_diagnostic                | created_at                | timestamp with time zone | NO          | now()
+ legal_agent_usage_snapshot                     | attempt_id                | uuid                     | NO          | 
+ legal_agent_usage_snapshot                     | accounting_version        | text                     | NO          | 
+ legal_agent_usage_snapshot                     | fingerprint               | text                     | NO          | 
+ legal_agent_usage_snapshot                     | usage                     | jsonb                    | NO          | 
+ legal_agent_usage_snapshot                     | created_at                | timestamp with time zone | NO          | now()
+ legal_assertion_current_group                  | group_id                  | uuid                     | NO          | 
+ legal_assertion_current_group                  | jurisdiction              | text                     | NO          | 
+ legal_assertion_current_group                  | source_id                 | text                     | NO          | 
+ legal_assertion_group                          | group_id                  | uuid                     | NO          | 
+ legal_assertion_group                          | fingerprint               | text                     | NO          | 
+ legal_assertion_group                          | jurisdiction              | text                     | NO          | 
+ legal_assertion_group                          | source_id                 | text                     | NO          | 
+ legal_assertion_group                          | source_checksum           | text                     | NO          | 
+ legal_assertion_group                          | obligation_id             | uuid                     | YES         | 
+ legal_assertion_group                          | dimension                 | text                     | NO          | 
+ legal_assertion_group                          | comparison_version        | text                     | NO          | 
+ legal_assertion_group                          | result                    | jsonb                    | NO          | 
+ legal_assertion_group                          | created_at                | timestamp with time zone | NO          | now()
+ legal_assertion_group_current                  | group_id                  | uuid                     | YES         | 
+ legal_assertion_group_current                  | fingerprint               | text                     | YES         | 
+ legal_assertion_group_current                  | jurisdiction              | text                     | YES         | 
+ legal_assertion_group_current                  | source_id                 | text                     | YES         | 
+ legal_assertion_group_current                  | source_checksum           | text                     | YES         | 
+ legal_assertion_group_current                  | obligation_id             | uuid                     | YES         | 
+ legal_assertion_group_current                  | dimension                 | text                     | YES         | 
+ legal_assertion_group_current                  | comparison_version        | text                     | YES         | 
+ legal_assertion_group_current                  | result                    | jsonb                    | YES         | 
+ legal_assertion_group_current                  | created_at                | timestamp with time zone | YES         | 
+ legal_assertion_group_member                   | group_id                  | uuid                     | NO          | 
+ legal_assertion_group_member                   | assertion_id              | uuid                     | NO          | 
+ legal_assertion_relation                       | group_id                  | uuid                     | NO          | 
+ legal_assertion_relation                       | assertion_id_a            | uuid                     | NO          | 
+ legal_assertion_relation                       | assertion_id_b            | uuid                     | NO          | 
+ legal_assertion_relation                       | relations                 | jsonb                    | NO          | 
+ legal_conclusion                               | fingerprint               | text                     | NO          | 
+ legal_conclusion                               | dossier_id                | text                     | NO          | 
+ legal_conclusion                               | conclusion_version        | text                     | NO          | 
+ legal_conclusion                               | result                    | jsonb                    | NO          | 
+ legal_conclusion                               | created_at                | timestamp with time zone | NO          | now()
+ legal_dependency_edge                          | id                        | uuid                     | NO          | 
+ legal_dependency_edge                          | analysis_run_id           | uuid                     | YES         | 
+ legal_dependency_edge                          | source_version_id         | uuid                     | NO          | 
+ legal_dependency_edge                          | relation_type             | text                     | NO          | 
+ legal_dependency_edge                          | resolution_status         | text                     | NO          | 
+ legal_dependency_edge                          | target_unite_id           | uuid                     | YES         | 
+ legal_dependency_edge                          | target_version_id         | uuid                     | YES         | 
+ legal_dependency_edge                          | target_source_id          | text                     | YES         | 
+ legal_dependency_edge                          | evidence_start            | integer                  | YES         | 
+ legal_dependency_edge                          | evidence_end              | integer                  | YES         | 
+ legal_dependency_edge                          | evidence_quote            | text                     | YES         | 
+ legal_dependency_edge                          | confidence                | double precision         | NO          | 
+ legal_dependency_edge                          | provenance                | text                     | NO          | 
+ legal_dependency_edge                          | metadata                  | jsonb                    | NO          | '{}'::jsonb
+ legal_dependency_edge                          | created_at                | timestamp with time zone | NO          | now()
+ legal_dependency_edge                          | target_texte_id           | uuid                     | YES         | 
+ legal_dependency_edge                          | source_relation_id        | uuid                     | YES         | 
+ legal_extraction_attempt                       | attempt_id                | uuid                     | NO          | 
+ legal_extraction_attempt                       | jurisdiction              | text                     | NO          | 
+ legal_extraction_attempt                       | source_id                 | text                     | NO          | 
+ legal_extraction_attempt                       | source_checksum           | text                     | NO          | 
+ legal_extraction_attempt                       | provider                  | text                     | NO          | 
+ legal_extraction_attempt                       | model                     | text                     | YES         | 
+ legal_extraction_attempt                       | pipeline_version          | text                     | NO          | 
+ legal_extraction_attempt                       | prompt_version            | text                     | NO          | 
+ legal_extraction_attempt                       | prompt_checksum           | text                     | NO          | 
+ legal_extraction_attempt                       | retry_of                  | uuid                     | YES         | 
+ legal_extraction_attempt                       | run_id                    | uuid                     | YES         | 
+ legal_extraction_attempt                       | status                    | text                     | NO          | 
+ legal_extraction_attempt                       | raw_response              | text                     | YES         | 
+ legal_extraction_attempt                       | validation                | jsonb                    | YES         | 
+ legal_extraction_attempt                       | candidate_count           | integer                  | YES         | 
+ legal_extraction_attempt                       | error_type                | text                     | YES         | 
+ legal_extraction_attempt                       | error_message             | text                     | YES         | 
+ legal_extraction_attempt                       | started_at                | timestamp with time zone | NO          | now()
+ legal_extraction_attempt                       | finished_at               | timestamp with time zone | YES         | 
+ legal_extraction_attempt                       | cache_key                 | text                     | YES         | 
+ legal_extraction_cascade                       | jurisdiction              | text                     | NO          | 
+ legal_extraction_cascade                       | source_id                 | text                     | NO          | 
+ legal_extraction_cascade                       | source_checksum           | text                     | NO          | 
+ legal_extraction_cascade                       | policy_version            | text                     | NO          | 
+ legal_extraction_cascade                       | status                    | text                     | NO          | 
+ legal_extraction_cascade                       | attempts                  | integer                  | NO          | 0
+ legal_extraction_cascade                       | claimed_at                | timestamp with time zone | YES         | 
+ legal_extraction_cascade                       | completed_at              | timestamp with time zone | YES         | 
+ legal_extraction_cascade                       | local_run_id              | uuid                     | YES         | 
+ legal_extraction_cascade                       | deepseek_run_id           | uuid                     | YES         | 
+ legal_extraction_cascade                       | gemini_run_id             | uuid                     | YES         | 
+ legal_extraction_cascade                       | agreement                 | text                     | YES         | 
+ legal_extraction_cascade                       | details                   | jsonb                    | NO          | '{}'::jsonb
+ legal_extraction_cascade                       | last_error                | text                     | YES         | 
+ legal_llm_revalidation                         | scope                     | text                     | NO          | 
+ legal_llm_revalidation                         | attempt_id                | uuid                     | NO          | 
+ legal_llm_revalidation                         | validator_version         | text                     | NO          | 
+ legal_llm_revalidation                         | raw_sha256                | text                     | NO          | 
+ legal_llm_revalidation                         | status                    | text                     | NO          | 
+ legal_llm_revalidation                         | result                    | jsonb                    | NO          | 
+ legal_llm_revalidation                         | created_at                | timestamp with time zone | NO          | now()
+ legal_obligation                               | obligation_id             | uuid                     | NO          | 
+ legal_obligation                               | run_id                    | uuid                     | NO          | 
+ legal_obligation                               | jurisdiction              | text                     | NO          | 
+ legal_obligation                               | legi_version_id           | uuid                     | YES         | 
+ legal_obligation                               | eu_provision_id           | text                     | YES         | 
+ legal_obligation                               | source_checksum           | text                     | NO          | 
+ legal_obligation                               | source_excerpt            | text                     | NO          | 
+ legal_obligation                               | span_start                | integer                  | YES         | 
+ legal_obligation                               | span_end                  | integer                  | YES         | 
+ legal_obligation                               | actor                     | text                     | YES         | 
+ legal_obligation                               | modality                  | text                     | NO          | 
+ legal_obligation                               | action                    | text                     | NO          | 
+ legal_obligation                               | object                    | text                     | YES         | 
+ legal_obligation                               | conditions                | jsonb                    | NO          | '[]'::jsonb
+ legal_obligation                               | exceptions                | jsonb                    | NO          | '[]'::jsonb
+ legal_obligation                               | deadline                  | text                     | YES         | 
+ legal_obligation                               | frequency                 | text                     | YES         | 
+ legal_obligation                               | threshold                 | text                     | YES         | 
+ legal_obligation                               | territorial_scope         | text                     | YES         | 
+ legal_obligation                               | temporal_scope            | text                     | YES         | 
+ legal_obligation                               | confidence                | numeric                  | YES         | 
+ legal_obligation                               | review_status             | text                     | NO          | 'UNREVIEWED'::text
+ legal_obligation                               | evidence                  | jsonb                    | NO          | '[]'::jsonb
+ legal_obligation                               | raw_output                | jsonb                    | YES         | 
+ legal_obligation                               | created_at                | timestamp with time zone | NO          | now()
+ legal_obligation                               | updated_at                | timestamp with time zone | NO          | now()
+ legal_obligation_actor                         | obligation_id             | uuid                     | NO          | 
+ legal_obligation_actor                         | actor_code                | text                     | NO          | 
+ legal_obligation_actor                         | method                    | text                     | NO          | 
+ legal_obligation_actor                         | mapping_version           | text                     | NO          | 
+ legal_obligation_assertion                     | assertion_id              | uuid                     | NO          | 
+ legal_obligation_assertion                     | fingerprint               | text                     | NO          | 
+ legal_obligation_assertion                     | jurisdiction              | text                     | NO          | 
+ legal_obligation_assertion                     | source_id                 | text                     | NO          | 
+ legal_obligation_assertion                     | source_checksum           | text                     | NO          | 
+ legal_obligation_assertion                     | obligation_id             | uuid                     | YES         | 
+ legal_obligation_assertion                     | dimension                 | text                     | NO          | 
+ legal_obligation_assertion                     | value                     | jsonb                    | NO          | 
+ legal_obligation_assertion                     | assertion_kind            | text                     | NO          | 
+ legal_obligation_assertion                     | evidence                  | jsonb                    | NO          | 
+ legal_obligation_assertion                     | evidence_status           | text                     | NO          | 
+ legal_obligation_assertion                     | provenance                | jsonb                    | NO          | 
+ legal_obligation_assertion                     | assertion_version         | text                     | NO          | 
+ legal_obligation_assertion                     | semantic_review_required  | boolean                  | NO          | true
+ legal_obligation_assertion                     | created_at                | timestamp with time zone | NO          | now()
+ legal_obligation_candidate_group               | group_id                  | text                     | NO          | 
+ legal_obligation_candidate_group               | jurisdiction              | text                     | NO          | 
+ legal_obligation_candidate_group               | source_id                 | text                     | NO          | 
+ legal_obligation_candidate_group               | source_checksum           | text                     | NO          | 
+ legal_obligation_candidate_group               | grouping_version          | text                     | NO          | 
+ legal_obligation_candidate_group               | member_count              | integer                  | NO          | 
+ legal_obligation_candidate_group               | provider_count            | integer                  | NO          | 
+ legal_obligation_candidate_group               | providers                 | jsonb                    | NO          | '[]'::jsonb
+ legal_obligation_candidate_group               | updated_at                | timestamp with time zone | NO          | now()
+ legal_obligation_candidate_match               | match_id                  | text                     | NO          | 
+ legal_obligation_candidate_match               | jurisdiction              | text                     | NO          | 
+ legal_obligation_candidate_match               | source_id                 | text                     | NO          | 
+ legal_obligation_candidate_match               | source_checksum           | text                     | NO          | 
+ legal_obligation_candidate_match               | match_version             | text                     | NO          | 
+ legal_obligation_candidate_match               | obligation_id_a           | uuid                     | NO          | 
+ legal_obligation_candidate_match               | obligation_id_b           | uuid                     | NO          | 
+ legal_obligation_candidate_match               | relation                  | text                     | NO          | 
+ legal_obligation_candidate_match               | score                     | numeric                  | NO          | 
+ legal_obligation_candidate_match               | reasons                   | jsonb                    | NO          | 
+ legal_obligation_candidate_match               | evidence                  | jsonb                    | NO          | 
+ legal_obligation_candidate_match               | created_at                | timestamp with time zone | NO          | now()
+ legal_obligation_candidate_match_qualification | qualification_id          | text                     | NO          | 
+ legal_obligation_candidate_match_qualification | match_id                  | text                     | NO          | 
+ legal_obligation_candidate_match_qualification | qualification_version     | text                     | NO          | 
+ legal_obligation_candidate_match_qualification | category                  | text                     | NO          | 
+ legal_obligation_candidate_match_qualification | review_priority           | text                     | NO          | 
+ legal_obligation_candidate_match_qualification | flags                     | jsonb                    | NO          | 
+ legal_obligation_candidate_match_qualification | evidence                  | jsonb                    | NO          | 
+ legal_obligation_candidate_match_qualification | created_at                | timestamp with time zone | NO          | now()
+ legal_obligation_candidate_match_qualification | updated_at                | timestamp with time zone | NO          | now()
+ legal_obligation_candidate_member              | obligation_id             | uuid                     | NO          | 
+ legal_obligation_candidate_member              | group_id                  | text                     | NO          | 
+ legal_obligation_candidate_member              | provider                  | text                     | NO          | 
+ legal_obligation_evidence_check                | obligation_id             | uuid                     | NO          | 
+ legal_obligation_evidence_check                | status                    | text                     | NO          | 
+ legal_obligation_evidence_check                | source_checksum           | text                     | YES         | 
+ legal_obligation_evidence_check                | obligation_fingerprint    | text                     | NO          | 
+ legal_obligation_evidence_check                | validator_version         | text                     | NO          | 
+ legal_obligation_evidence_check                | issues                    | jsonb                    | NO          | '[]'::jsonb
+ legal_obligation_evidence_check                | checked_at                | timestamp with time zone | NO          | now()
+ legal_obligation_pair                          | pair_id                   | uuid                     | NO          | 
+ legal_obligation_pair                          | eu_obligation_id          | uuid                     | NO          | 
+ legal_obligation_pair                          | fr_obligation_id          | uuid                     | NO          | 
+ legal_obligation_pair                          | eu_celex                  | text                     | NO          | 
+ legal_obligation_pair                          | scope_origin              | text                     | NO          | 
+ legal_obligation_pair                          | scope_reference           | text                     | NO          | 
+ legal_obligation_pair                          | algorithm_version         | text                     | NO          | 
+ legal_obligation_pair                          | similarity                | numeric                  | NO          | 
+ legal_obligation_pair                          | decision                  | text                     | NO          | 
+ legal_obligation_pair                          | features                  | jsonb                    | NO          | '{}'::jsonb
+ legal_obligation_pair                          | created_at                | timestamp with time zone | NO          | now()
+ legal_obligation_pair                          | updated_at                | timestamp with time zone | NO          | now()
+ legal_obligation_run                           | run_id                    | uuid                     | NO          | 
+ legal_obligation_run                           | pipeline_version          | text                     | NO          | 
+ legal_obligation_run                           | extractor_kind            | text                     | NO          | 
+ legal_obligation_run                           | provider                  | text                     | YES         | 
+ legal_obligation_run                           | model                     | text                     | YES         | 
+ legal_obligation_run                           | prompt_version            | text                     | YES         | 
+ legal_obligation_run                           | parameters                | jsonb                    | NO          | '{}'::jsonb
+ legal_obligation_run                           | started_at                | timestamp with time zone | NO          | now()
+ legal_obligation_run                           | finished_at               | timestamp with time zone | YES         | 
+ legal_obligation_run                           | status                    | text                     | NO          | 'RUNNING'::text
+ legal_obligation_search                        | obligation_id             | uuid                     | NO          | 
+ legal_obligation_search                        | jurisdiction              | text                     | NO          | 
+ legal_obligation_search                        | modality                  | text                     | NO          | 
+ legal_obligation_search                        | review_status             | text                     | NO          | 
+ legal_obligation_search                        | confidence                | numeric                  | YES         | 
+ legal_obligation_search                        | actor_original            | text                     | YES         | 
+ legal_obligation_search                        | action                    | text                     | NO          | 
+ legal_obligation_search                        | object                    | text                     | YES         | 
+ legal_obligation_search                        | conditions_text           | text                     | NO          | ''::text
+ legal_obligation_search                        | exceptions_text           | text                     | NO          | ''::text
+ legal_obligation_search                        | source_id                 | text                     | NO          | 
+ legal_obligation_search                        | source_label              | text                     | YES         | 
+ legal_obligation_search                        | source_title              | text                     | YES         | 
+ legal_obligation_search                        | source_kind               | text                     | YES         | 
+ legal_obligation_search                        | source_date               | date                     | YES         | 
+ legal_obligation_search                        | source_checksum           | text                     | NO          | 
+ legal_obligation_search                        | search_text               | text                     | NO          | 
+ legal_obligation_search                        | search_vector             | tsvector                 | YES         | 
+ legal_obligation_search                        | index_version             | text                     | NO          | 
+ legal_obligation_search                        | indexed_at                | timestamp with time zone | NO          | now()
+ legal_reconciliation_attempt                   | attempt_id                | uuid                     | NO          | 
+ legal_reconciliation_attempt                   | jurisdiction              | text                     | NO          | 
+ legal_reconciliation_attempt                   | source_id                 | text                     | NO          | 
+ legal_reconciliation_attempt                   | source_checksum           | text                     | NO          | 
+ legal_reconciliation_attempt                   | fingerprint               | text                     | NO          | 
+ legal_reconciliation_attempt                   | agent_version             | text                     | NO          | 
+ legal_reconciliation_attempt                   | provider                  | text                     | NO          | 
+ legal_reconciliation_attempt                   | model                     | text                     | NO          | 
+ legal_reconciliation_attempt                   | model_revision            | text                     | NO          | 
+ legal_reconciliation_attempt                   | status                    | text                     | NO          | 
+ legal_reconciliation_attempt                   | input                     | jsonb                    | NO          | 
+ legal_reconciliation_attempt                   | raw_response              | text                     | YES         | 
+ legal_reconciliation_attempt                   | proposal                  | jsonb                    | YES         | 
+ legal_reconciliation_attempt                   | error_type                | text                     | YES         | 
+ legal_reconciliation_attempt                   | started_at                | timestamp with time zone | NO          | now()
+ legal_reconciliation_attempt                   | finished_at               | timestamp with time zone | YES         | 
+ legal_source_completeness                      | jurisdiction              | text                     | NO          | 
+ legal_source_completeness                      | source_id                 | text                     | NO          | 
+ legal_source_completeness                      | source_checksum           | text                     | NO          | 
+ legal_source_completeness                      | extraction_policy_version | text                     | NO          | 
+ legal_source_completeness                      | processing_status         | text                     | NO          | 'NOT_STARTED'::text
+ legal_source_completeness                      | completeness_status       | text                     | NO          | 'NOT_ASSESSED'::text
+ legal_source_completeness                      | source_length             | integer                  | NO          | 
+ legal_source_completeness                      | processed_chars           | integer                  | NO          | 0
+ legal_source_completeness                      | cascade_status            | text                     | YES         | 
+ legal_source_completeness                      | assessment_method         | text                     | YES         | 
+ legal_source_completeness                      | assessment_version        | text                     | YES         | 
+ legal_source_completeness                      | assessed_at               | timestamp with time zone | YES         | 
+ legal_source_completeness                      | assessment_details        | jsonb                    | NO          | '{}'::jsonb
+ legal_source_completeness                      | updated_at                | timestamp with time zone | NO          | now()
+ obligation                                     | id                        | uuid                     | NO          | 
+ obligation                                     | analysis_run_id           | uuid                     | YES         | 
+ obligation                                     | version_id                | uuid                     | NO          | 
+ obligation                                     | actor                     | text                     | YES         | 
+ obligation                                     | modality                  | text                     | NO          | 
+ obligation                                     | action                    | text                     | NO          | 
+ obligation                                     | object                    | text                     | YES         | 
+ obligation                                     | conditions                | jsonb                    | NO          | '[]'::jsonb
+ obligation                                     | exceptions                | jsonb                    | NO          | '[]'::jsonb
+ obligation                                     | deadline                  | text                     | YES         | 
+ obligation                                     | confidence                | double precision         | NO          | 1.0
+ obligation                                     | created_at                | timestamp with time zone | NO          | now()
+ obligation                                     | metadata                  | jsonb                    | NO          | '{}'::jsonb
+ obligation_embedding                           | obligation_id             | uuid                     | NO          | 
+ obligation_embedding                           | model_id                  | bigint                   | NO          | 
+ obligation_embedding                           | content_checksum          | text                     | NO          | 
+ obligation_embedding                           | embedding                 | USER-DEFINED             | NO          | 
+ obligation_embedding                           | created_at                | timestamp with time zone | NO          | now()
+ obligation_embedding                           | updated_at                | timestamp with time zone | NO          | now()
+ obligation_span                                | id                        | uuid                     | NO          | 
+ obligation_span                                | obligation_id             | uuid                     | NO          | 
+ obligation_span                                | start_offset              | integer                  | NO          | 
+ obligation_span                                | end_offset                | integer                  | NO          | 
+ obligation_span                                | quote                     | text                     | YES         | 
+ obligation_span                                | created_at                | timestamp with time zone | NO          | now()
+ r6_obligation_context                          | obligation_id             | uuid                     | YES         | 
+ r6_obligation_context                          | article_id                | uuid                     | YES         | 
+ r6_obligation_context                          | article_number            | text                     | YES         | 
+ r6_obligation_context                          | article_title             | text                     | YES         | 
+ r6_obligation_context                          | parent_intro              | text                     | YES         | 
+ r6_obligation_context                          | preceding_text            | text                     | YES         | 
+ r6_obligation_context                          | obligation_text           | text                     | YES         | 
+ r6_obligation_context                          | following_text            | text                     | YES         | 
+ r6_obligation_context                          | article_text              | text                     | YES         | 
+ r6_obligation_context_materialized             | obligation_id             | uuid                     | NO          | 
+ r6_obligation_context_materialized             | version_id                | uuid                     | YES         | 
+ r6_obligation_context_materialized             | article_id                | uuid                     | YES         | 
+ r6_obligation_context_materialized             | article_number            | text                     | YES         | 
+ r6_obligation_context_materialized             | article_title             | text                     | YES         | 
+ r6_obligation_context_materialized             | parent_intro              | text                     | YES         | 
+ r6_obligation_context_materialized             | preceding_text            | text                     | YES         | 
+ r6_obligation_context_materialized             | obligation_text           | text                     | YES         | 
+ r6_obligation_context_materialized             | following_text            | text                     | YES         | 
+ r6_obligation_context_materialized             | article_text              | text                     | YES         | 
+ r6_obligation_context_materialized             | completeness              | text                     | YES         | 
+ r6_obligation_context_materialized             | missing_reasons           | ARRAY                    | YES         | '{}'::text[]
+ r6_obligation_context_materialized             | section_heading           | text                     | YES         | 
+ r6_obligation_context_materialized             | containing_paragraph      | text                     | YES         | 
+ r6_obligation_context_raw                      | obligation_id             | uuid                     | YES         | 
+ r6_obligation_context_raw                      | version_id                | uuid                     | YES         | 
+ r6_obligation_context_raw                      | article_id                | uuid                     | YES         | 
+ r6_obligation_context_raw                      | article_number            | text                     | YES         | 
+ r6_obligation_context_raw                      | article_title             | text                     | YES         | 
+ r6_obligation_context_raw                      | start_offset              | integer                  | YES         | 
+ r6_obligation_context_raw                      | end_offset                | integer                  | YES         | 
+ r6_obligation_context_raw                      | quote                     | text                     | YES         | 
+ r6_obligation_context_raw                      | article_text              | text                     | YES         | 
+ relation_juridique                             | id                        | uuid                     | NO          | 
+ relation_juridique                             | version_source_id         | text                     | NO          | 
+ relation_juridique                             | source_unite_id           | uuid                     | YES         | 
+ relation_juridique                             | type_relation             | text                     | NO          | 
+ relation_juridique                             | sens                      | text                     | YES         | 
+ relation_juridique                             | cible_source_id           | text                     | YES         | 
+ relation_juridique                             | cible_texte_source_id     | text                     | YES         | 
+ relation_juridique                             | cible_numero              | text                     | YES         | 
+ relation_juridique                             | cible_nature_texte        | text                     | YES         | 
+ relation_juridique                             | cible_numero_texte        | text                     | YES         | 
+ relation_juridique                             | cible_nor_texte           | text                     | YES         | 
+ relation_juridique                             | date_signature_texte      | date                     | YES         | 
+ relation_juridique                             | libelle                   | text                     | YES         | 
+ relation_juridique                             | metadata                  | jsonb                    | NO          | '{}'::jsonb
+ search_query_log                               | id                        | bigint                   | NO          | nextval('search_query_log_id_seq'::regclass)
+ search_query_log                               | created_at                | timestamp with time zone | NO          | now()
+ search_query_log                               | query                     | text                     | NO          | 
+ search_query_log                               | ip_address                | inet                     | YES         | 
+ simplification_opportunity                     | id                        | uuid                     | NO          | 
+ simplification_opportunity                     | analysis_run_id           | uuid                     | NO          | 
+ simplification_opportunity                     | primary_obligation_id     | uuid                     | YES         | 
+ simplification_opportunity                     | status                    | text                     | NO          | 'CANDIDATE'::text
+ simplification_opportunity                     | title                     | text                     | NO          | 
+ simplification_opportunity                     | rationale                 | text                     | NO          | ''::text
+ simplification_opportunity                     | recommendation            | jsonb                    | NO          | '{}'::jsonb
+ simplification_opportunity                     | priority_score            | double precision         | YES         | 
+ simplification_opportunity                     | confidence                | double precision         | NO          | 
+ simplification_opportunity                     | created_at                | timestamp with time zone | NO          | now()
+ simplification_opportunity                     | metadata                  | jsonb                    | NO          | '{}'::jsonb
+ texte                                          | id                        | uuid                     | NO          | 
+ texte                                          | corpus_id                 | uuid                     | NO          | 
+ texte                                          | source_id                 | text                     | NO          | 
+ texte                                          | type                      | text                     | YES         | 
+ texte                                          | titre                     | text                     | YES         | 
+ texte                                          | numero                    | text                     | YES         | 
+ texte                                          | nor                       | text                     | YES         | 
+ texte                                          | autorite                  | text                     | YES         | 
+ texte                                          | ministere                 | text                     | YES         | 
+ texte                                          | date_signature            | date                     | YES         | 
+ texte                                          | date_publication          | date                     | YES         | 
+ texte                                          | metadata                  | jsonb                    | NO          | '{}'::jsonb
+ unite                                          | id                        | uuid                     | NO          | 
+ unite                                          | corpus_id                 | uuid                     | NO          | 
+ unite                                          | texte_id                  | uuid                     | YES         | 
+ unite                                          | source_id                 | text                     | NO          | 
+ unite                                          | type                      | text                     | NO          | 'ARTICLE'::text
+ unite                                          | numero                    | text                     | YES         | 
+ unite                                          | ordre                     | integer                  | YES         | 
+ unite                                          | chemin                    | jsonb                    | NO          | '[]'::jsonb
+ unite                                          | metadata                  | jsonb                    | NO          | '{}'::jsonb
+ version                                        | id                        | uuid                     | NO          | 
+ version                                        | unite_id                  | uuid                     | NO          | 
+ version                                        | source_id                 | text                     | NO          | 
+ version                                        | etat                      | text                     | YES         | 
+ version                                        | date_debut                | date                     | YES         | 
+ version                                        | date_fin                  | date                     | YES         | 
+ version                                        | contenu                   | text                     | NO          | 
+ version                                        | nota                      | text                     | YES         | 
+ version                                        | checksum_sha256           | text                     | NO          | 
+ version                                        | source_archive            | text                     | YES         | 
+ version                                        | source_path               | text                     | YES         | 
+ version                                        | metadata                  | jsonb                    | NO          | '{}'::jsonb
+ version_embedding                              | version_id                | uuid                     | NO          | 
+ version_embedding                              | model_id                  | bigint                   | NO          | 
+ version_embedding                              | content_checksum          | text                     | NO          | 
+ version_embedding                              | embedding                 | USER-DEFINED             | NO          | 
+ version_embedding                              | created_at                | timestamp with time zone | NO          | now()
+ version_embedding                              | updated_at                | timestamp with time zone | NO          | now()
+(538 rows)
+

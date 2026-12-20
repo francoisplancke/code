@@ -111,7 +111,8 @@ def resolve_citation(source_text: str, candidate: dict) -> tuple[dict, str]:
     result['span_start'], result['span_end'] = begin, finish
     return result, 'TYPOGRAPHY'
 
-def llm_extract(text: str, chat_fn: Callable, *, max_chars: int = 12000, diagnostics: dict | None = None) -> tuple[list[Extraction], str]:
+def llm_extract(text: str, chat_fn: Callable, *, max_chars: int = 12000,
+                diagnostics: dict | None = None, normalize_null_lists: bool = False) -> tuple[list[Extraction], str]:
     if len(text) > max_chars:
         raise ValueError('source too long; segment before LLM extraction')
     response = chat_fn([{'role':'system','content':SYSTEM_PROMPT},
@@ -126,12 +127,18 @@ def llm_extract(text: str, chat_fn: Callable, *, max_chars: int = 12000, diagnos
         raise ObligationValidationError('too many obligations')
     items = []
     rejected = []
+    normalizations = []
     anchored = {'EXACT': 0, 'TYPOGRAPHY': 0}
     for index, item in enumerate(data['obligations']):
         try:
             if not isinstance(item, dict):
                 raise ObligationValidationError('candidate must be an object')
             anchored_item, method = resolve_citation(text, item)
+            if normalize_null_lists:
+                for field in ('conditions', 'exceptions'):
+                    if field in anchored_item and anchored_item[field] is None:
+                        anchored_item[field] = []
+                        normalizations.append({'index': index, 'field': field, 'rule': 'NULL_TO_EMPTY_LIST'})
             normalized = validate_obligation(anchored_item, source_text=text)
             anchored[method] += 1
         except ObligationValidationError as exc:
@@ -140,6 +147,8 @@ def llm_extract(text: str, chat_fn: Callable, *, max_chars: int = 12000, diagnos
         items.append(Extraction(normalized, 'LLM', None, {'response': data}))
     if diagnostics is not None:
         diagnostics.update({'candidates': len(data['obligations']), 'rejected': len(rejected), 'rejections': rejected, 'anchored': anchored})
+        if normalize_null_lists:
+            diagnostics['normalizations'] = normalizations
     return items, response
 
 

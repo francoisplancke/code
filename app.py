@@ -104,6 +104,9 @@ register_eu_routes(app, eu_searcher, searcher)
 from legal.obligations.ui import register_obligation_routes
 register_obligation_routes(app)
 
+from legal.obligations.knowledge_ui import register_knowledge_routes
+register_knowledge_routes(app)
+
 @app.route('/a-propos')
 def about_page():
     return render_template('about.html', active_corpus='about')

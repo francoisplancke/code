@@ -25,6 +25,13 @@ QUERIES = {
     },
 }
 
+OBLIGATION_COUNTS = """
+    SELECT count(*) AS total,
+           count(*) FILTER (WHERE jurisdiction = 'FR') AS fr,
+           count(*) FILTER (WHERE jurisdiction = 'EU') AS eu
+    FROM legal_obligation
+"""
+
 _CACHE = {}
 _LOCK = threading.Lock()
 
@@ -38,7 +45,7 @@ def collect(dsn: str, ttl: int | None = None, connect_fn=connect):
     with _LOCK:
         if ttl and dsn in _CACHE and now - _CACHE[dsn][0] < ttl:
             return _CACHE[dsn][1]
-        result = {'fr': {}, 'eu': {}, 'errors': []}
+        result = {'fr': {}, 'eu': {}, 'obligations': None, 'errors': []}
         # New connection: never reuse the search connection shared by Flask workers.
         with connect_fn(dsn, autocommit=True) as conn:
             with conn.cursor() as cur:
@@ -54,5 +61,10 @@ def collect(dsn: str, ttl: int | None = None, connect_fn=connect):
                         except Exception as exc:
                             result[corpus][key] = None
                             result['errors'].append(f'{corpus}.{key}: {type(exc).__name__}')
+                try:
+                    cur.execute(OBLIGATION_COUNTS)
+                    result['obligations'] = dict(zip(('total', 'fr', 'eu'), cur.fetchone()))
+                except Exception as exc:
+                    result['errors'].append(f'obligations: {type(exc).__name__}')
         _CACHE[dsn] = (now, result)
         return result

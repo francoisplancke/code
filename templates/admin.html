@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if live %}<script defer src="{{ url_for('static', filename='admin-refresh.js') }}"></script>{% endif %}
+  <title>Corpus operations</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+</head>
+<body>
+<header><div class="shell">
+  <h1>Corpus operations</h1>
+  <p>Extraction campaigns and candidate coverage</p>
+  <nav aria-label="Dashboard sections">
+    <a href="#campaign">Campaign</a><a href="#workers">Workers</a>
+    <a href="#failures">Failures</a><a href="#history">History</a>
+  </nav>
+</div></header>
+<main id="dashboard-data" class="shell">
+  <section id="campaign" aria-labelledby="campaign-title">
+    <div class="section-head">
+      <h2 id="campaign-title">Campaign</h2>
+      <a href="{{ url_for('dashboard', cohort=data.get('selected', ''), live=0 if live else 1) }}">
+        {{ 'Pause auto-refresh (5 s)' if live else 'Resume auto-refresh (5 s)' }}
+      </a>
+    </div>
+    <dl class="overview" aria-label="Progress counters">
+      <div><dt>Obligations in catalogue</dt><dd>{{ overview.catalogue if overview else '—' }}</dd></div>
+      <div><dt>Local sources finished</dt><dd>{{ (overview.finished ~ ' / ' ~ overview.total) if overview else '—' }}</dd></div>
+      <div><dt>Local candidates extracted</dt><dd>{{ overview.candidates if overview else '—' }}</dd></div>
+      <div><dt>Local failures</dt><dd>{{ overview.failed if overview else '—' }}</dd></div>
+      <div><dt>Running scripts detected</dt><dd>{{ processes | length if processes is not none else '—' }}</dd></div>
+    </dl>
+    {% if data.error %}
+      <p class="notice" role="status">{{ data.error }}</p>
+    {% elif data.cohorts %}
+      <form method="get">
+        <label for="cohort">Cohort</label>
+        <select id="cohort" name="cohort">
+          {% if data.selected not in data.cohorts | map(attribute='cohort_id') | list %}
+            <option selected value="{{ data.selected }}">{{ data.selected }}</option>
+          {% endif %}
+          {% for item in data.cohorts %}
+            <option value="{{ item.cohort_id }}" {% if item.cohort_id == data.selected %}selected{% endif %}>{{ item.cohort_id }}</option>
+          {% endfor %}
+        </select>
+        <input type="hidden" name="live" value="{{ 1 if live else 0 }}">
+        <button>View</button>
+      </form>
+      {% if not data.totals %}<p>No sources for this cohort.</p>{% endif %}
+      <div class="metrics">
+        {% for provider, total in data.totals.items() %}
+          <article>
+            <h3>{{ provider }}</h3>
+            <p class="count">{{ total.finished }} <span>/ {{ total.total }} finished</span></p>
+            <progress max="{{ total.total }}" value="{{ total.finished }}"
+                      aria-label="{{ provider }} finished sources"></progress>
+            <dl class="stats">
+              <div><dt>Pending</dt><dd>{{ total.pending }}</dd></div>
+              <div><dt>Active in journal</dt><dd>{{ total.active }}</dd></div>
+              <div><dt>Usable responses</dt><dd>{{ total.usable }}</dd></div>
+              <div><dt>Failed</dt><dd>{{ total.failed }}</dd></div>
+              <div><dt>Extracted candidates</dt><dd>{{ total.candidates }}</dd></div>
+            </dl>
+          </article>
+        {% endfor %}
+      </div>
+      {% if data.progress %}
+        <details><summary>Coverage by jurisdiction and stratum</summary>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Provider</th><th>Scope</th><th>Stratum</th><th>Finished / total</th><th>Failed</th><th>Candidates</th></tr></thead>
+            <tbody>{% for row in data.progress %}<tr>
+              <td>{{ row.provider }}</td><td>{{ row.jurisdiction }}</td><td>{{ row.stratum }}</td>
+              <td>{{ row.finished }} / {{ row.total }}</td><td>{{ row.failed }}</td><td>{{ row.candidates }}</td>
+            </tr>{% endfor %}</tbody>
+          </table></div>
+        </details>
+      {% endif %}
+      {% if command and data.totals.get('local', {}).get('pending', 0) %}
+        <details><summary>Preview the next local batch from the terminal</summary><pre>{{ command }}</pre></details>
+      {% endif %}
+    {% else %}
+      <p>No campaign has been prepared yet.</p>
+    {% endif %}
+  </section>
+
+  <section id="workers" aria-labelledby="workers-title">
+    <h2 id="workers-title">Running project scripts</h2>
+    {% if stop_requested %}
+      <p class="notice" role="status">Stop requested. The queue will finish its current call and pause.</p>
+    {% else %}
+      <form method="post" action="{{ url_for('request_queue_stop') }}">
+        <input type="hidden" name="token" value="{{ stop_token }}">
+        <input type="hidden" name="cohort" value="{{ data.get('selected', '') or '' }}">
+        <input type="hidden" name="live" value="{{ 1 if live else 0 }}">
+        <button type="submit">Stop UE–FR queue</button>
+      </form>
+    {% endif %}
+
+    {% if processes is none %}
+      <p>Process inspection is unavailable on this host.</p>
+    {% elif processes %}
+      <div class="table-wrap"><table>
+        <thead><tr><th>PID</th><th>Script</th><th>Cohort</th><th>Provider</th></tr></thead>
+        <tbody>{% for process in processes %}<tr>
+          <td>{{ process.pid }}</td><td><code>{{ process.script }}</code></td>
+          <td>{{ process.get('cohort', '—') }}</td><td>{{ process.get('provider', '—') }}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+    {% else %}
+      <p>No running project scripts detected for this user.</p>
+    {% endif %}
+    {% if data.totals and data.totals.values() | selectattr('active', 'gt', 0) | list %}
+      <p class="muted">An active journal entry can outlive an interrupted worker. Compare the cohort counts with the process list.</p>
+    {% endif %}
+  </section>
+
+  <section id="failures" aria-labelledby="failures-title">
+    <h2 id="failures-title">Failure reasons</h2>
+    {% if data.error %}
+      <p class="notice">{{ data.error }}</p>
+    {% elif data.failures %}
+      <div class="table-wrap"><table>
+        <thead><tr><th>Reason</th><th>Model finish</th><th>Attempts</th></tr></thead>
+        <tbody>{% for row in data.failures %}<tr>
+          <td>{{ row.reason }}</td><td>{{ row.finish_reason }}</td><td>{{ row.total }}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+    {% else %}
+      <p>No failed attempts recorded for this cohort.</p>
+    {% endif %}
+  </section>
+
+  <section id="history" aria-labelledby="history-title">
+    <h2 id="history-title">Recent attempts</h2>
+    {% if data.error %}
+      <p class="notice">{{ data.error }}</p>
+    {% elif data.history %}
+      <div class="table-wrap"><table>
+        <thead><tr><th>Started in Paris</th><th>Provider / scope</th><th>Source / attempt</th><th>Status</th><th>Candidates</th><th>Latency</th><th>Reason</th></tr></thead>
+        <tbody>{% for row in data.history %}<tr>
+          <td>{{ row.started_at | paris }}{% if row.finished_at %}<small>Finished {{ row.finished_at | paris }}</small>{% endif %}</td>
+          <td>{{ row.provider }} / {{ row.jurisdiction }}</td>
+          <td><code>{{ row.source_id }}</code><small>{{ row.attempt_id }}</small></td>
+          <td>{{ row.status }}</td><td>{{ row.candidate_count if row.candidate_count is not none else '—' }}</td>
+          <td>{{ row.latency_ms ~ ' ms' if row.latency_ms else '—' }}</td>
+          <td>{{ row.reason or '—' }}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+    {% else %}
+      <p>No attempts recorded for this cohort.</p>
+    {% endif %}
+  </section>
+
+  {% if not data.error %}
+  <section aria-labelledby="catalog-title">
+    <h2 id="catalog-title">Catalogue candidates</h2>
+    <dl class="stats">
+      {% for row in data.catalog %}<div><dt>{{ row.jurisdiction }}</dt><dd>{{ row.candidates }} candidates · {{ row.needs_review }} to review</dd></div>{% endfor %}
+    </dl>
+  </section>
+  {% endif %}
+</main>
+</body>
+</html>

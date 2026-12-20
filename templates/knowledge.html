@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connaissances juridiques</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='knowledge.css') }}">
+</head>
+<body>
+{% include '_corpus_nav.html' %}
+<main class="knowledge">
+  <nav class="knowledge-links" aria-label="Exploration">
+    <a href="{{ url_for('knowledge.dossiers') }}">Dossiers</a>
+    <a href="{{ url_for('knowledge.groups') }}">Groupes d’assertions</a>
+  </nav>
+
+  {% macro proof(assertion) %}
+    <p>{{ assertion.evidence_status }} · {{ assertion.assertion_kind }} · {{ assertion.assertion_version }}</p>
+    {% for excerpt in assertion.evidence %}
+      <blockquote>{{ excerpt.text }}</blockquote>
+      {% if excerpt.start is not none and excerpt.end is not none %}<small>Positions {{ excerpt.start }} à {{ excerpt.end }}</small>{% endif %}
+    {% endfor %}
+    <details><summary>Provenance · {{ assertion.assertion_id }}</summary><pre>{{ assertion.provenance | tojson(indent=2) }}</pre></details>
+  {% endmacro %}
+
+  {% if view == 'dossiers' %}
+    <h1>Dossiers UE–France</h1>
+    <form method="get">
+      <label>Identifiant du dossier <input name="q" value="{{ filters.q }}" maxlength="200"></label>
+      <button>Rechercher</button>
+    </form>
+    {% for item in items %}
+      <article>
+        <h2><a href="{{ url_for('knowledge.revision', fingerprint=item.fingerprint) }}">{{ item.dossier_id }}</a></h2>
+        <p>{{ item.classification }} · Date d’analyse {{ item.as_of }} · {{ item.revision_count }} révision(s)</p>
+      </article>
+    {% else %}
+      <p>Aucun dossier ne correspond à la recherche.</p>
+    {% endfor %}
+  {% elif view == 'groups' %}
+    <h1>Groupes d’assertions publiés</h1>
+    <form method="get">
+      <label>Juridiction <select name="jurisdiction">
+        <option value="">Toutes</option>
+        {% for value in ('EU', 'FR') %}
+        <option value="{{ value }}" {% if filters.jurisdiction == value %}selected{% endif %}>{{ value }}</option>
+        {% endfor %}
+      </select></label>
+      <label>Dimension <select name="dimension">
+        <option value="">Toutes</option>
+        {% for value in dimensions %}
+        <option value="{{ value }}" {% if filters.dimension == value %}selected{% endif %}>{{ value }}</option>
+        {% endfor %}
+      </select></label>
+      <label>Identifiant exact de la source <input name="source" value="{{ filters.source }}" maxlength="200"></label>
+      <label>UUID du candidat <input name="candidate" value="{{ filters.candidate }}" maxlength="36"></label>
+      <button>Filtrer</button>
+    </form>
+    {% for item in items %}
+      <article>
+        <h2><a href="{{ url_for('knowledge.group', group_id=item.group_id) }}">{{ item.jurisdiction }} · {{ item.dimension }}</a></h2>
+        <p>Source <code>{{ item.source_id }}</code> · {{ item.member_count }} assertion(s)</p>
+        <p>{{ item.comparison_version }} · {{ 'Courant à la lecture' if item.group_id|string in fresh else 'Périmé' }}</p>
+      </article>
+    {% else %}
+      <p>Aucun groupe publié ne correspond aux filtres.</p>
+    {% endfor %}
+  {% elif view == 'group' %}
+    <h1>Groupe {{ group.jurisdiction }} · {{ group.dimension }}</h1>
+    <p class="knowledge-status">{{ 'Courant à la lecture' if fresh else 'Historique ou périmé' }}</p>
+    <dl><dt>Groupe</dt><dd><code>{{ group.group_id }}</code></dd>
+        <dt>Source</dt><dd><a href="{{ url_for('knowledge.groups', jurisdiction=group.jurisdiction, source=group.source_id) }}">{{ group.source_id }}</a></dd>
+        <dt>Version</dt><dd>{{ group.comparison_version }}</dd>
+        <dt>Checksum</dt><dd><code>{{ group.source_checksum }}</code></dd>
+        {% if group.obligation_id %}<dt>Candidat</dt><dd><a href="{{ url_for('obligation_catalog.detail', obligation_id=group.obligation_id) }}">{{ group.obligation_id }}</a></dd>{% endif %}
+    </dl>
+    <h2>Assertions et citations enregistrées</h2>
+    {% for assertion in assertions %}
+      <article><pre>{{ assertion.value | tojson(indent=2) }}</pre>{{ proof(assertion) }}</article>
+    {% else %}
+      <p>Aucune assertion enregistrée.</p>
+    {% endfor %}
+    <details><summary>Comparaisons, diagnostics et ensembles d’acteurs</summary>
+      <pre>{{ group.result | tojson(indent=2) }}</pre>
+    </details>
+  {% elif view == 'revision' %}
+    <h1>{{ dossier.dossier_id }}</h1>
+    <p class="knowledge-status">{{ 'Courant à la lecture' if record.freshness == 'CURRENT_AT_READ' else 'Sources ou groupes périmés' }} · {{ dossier.review_status }}</p>
+    <p>Analyse au {{ dossier.as_of }} · Révision <code>{{ record.fingerprint }}</code></p>
+    <details><summary>Révisions récentes du dossier</summary>
+      <ul>{% for item in history %}
+        <li><a href="{{ url_for('knowledge.revision', fingerprint=item.fingerprint) }}" {% if item.fingerprint == record.fingerprint %}aria-current="page"{% endif %}>{{ item.created_at }} · {{ item.fingerprint[:12] }}</a></li>
+      {% endfor %}</ul>
+    </details>
+    <h2>Comparaison · {{ dossier.comparison.classification }}</h2>
+    <p>{{ dossier.scope_reference }}</p>
+    <p>{{ dossier.comparison.rationale }}</p>
+    <p>{{ dossier.benefits_and_risks }}</p>
+    <h2>Coûts annuels estimés</h2>
+    <p>{{ dossier.annual_cost.basis }}</p>
+    <div class="knowledge-metrics">
+      {% for key, label in [('current', 'Scénario actuel'), ('simplified', 'Scénario simplifié'), ('savings', 'Gain estimé')] %}
+      <article><h3>{{ label }}</h3><p>{{ dossier.annual_cost[key] | join(' à ') }} €</p></article>
+      {% endfor %}
+    </div>
+    {% for key, label in [('current', 'Activités actuelles'), ('simplified', 'Activités simplifiées')] %}
+      <details><summary>{{ label }}</summary>
+        <ol>{% for activity in dossier[key] %}
+          <li><strong>{{ activity.label }}</strong> · {{ activity.actor }}<p>{{ activity.trigger }} · {{ activity.assumptions }}</p>
+          {% if activity.after %}<p>Après {{ activity.after | join(', ') }}</p>{% endif %}
+          <ul>{% for ref in activity.evidence_groups %}<li><a href="#proof-{{ ref }}">{{ ref }}</a></li>{% endfor %}</ul>
+          </li>
+        {% else %}<li>Aucune activité.</li>{% endfor %}</ol>
+      </details>
+    {% endfor %}
+    <h2>Preuves du dossier</h2>
+    {% for item in dossier.groups %}
+      <article id="proof-{{ item.group_id }}">
+        <h3><a href="{{ url_for('knowledge.group', group_id=item.group_id) }}">{{ item.jurisdiction }} · {{ item.dimension }}</a></h3>
+        <p>Source <code>{{ item.source_id }}</code>{% if item.group_id in record.stale_groups %} · Périmée pour ce dossier{% endif %}</p>
+        {% if item.uncertainties %}<p>{{ item.uncertainties | join(' · ') }}</p>{% endif %}
+        {% if item.provisional_value is not none %}<p>Valeur provisoire</p><pre>{{ item.provisional_value | tojson(indent=2) }}</pre>{% endif %}
+        {% for alternative in item.alternatives %}
+          <details><summary>Variante {{ loop.index }}</summary>
+            <pre>{{ alternative.value | tojson(indent=2) }}</pre>
+            {% for assertion in alternative.assertions %}{{ proof(assertion) }}{% endfor %}
+          </details>
+        {% endfor %}
+      </article>
+    {% endfor %}
+  {% endif %}
+
+  {% if view in ('dossiers', 'groups') %}
+    <nav class="knowledge-links" aria-label="Pagination">
+      {% if page > 1 %}<a href="{{ url_for(request.endpoint, page=page-1, **filters) }}">Précédent</a>{% endif %}
+      {% if has_next and page < 1000 %}<a href="{{ url_for(request.endpoint, page=page+1, **filters) }}">Suivant</a>{% endif %}
+    </nav>
+  {% endif %}
+</main>
+</body>
+</html>
