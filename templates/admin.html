@@ -153,6 +153,19 @@
   </section>
 
   {% if not data.error %}
+  {% if data.imports %}
+  <section aria-labelledby="imports-title">
+    <h2 id="imports-title">Cohort imports</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Origin</th><th>Cohort</th><th>Candidates</th><th>Imported</th><th>Indexed</th></tr></thead>
+      <tbody>{% for item in data.imports %}<tr>
+        <td>{{ item.origin }}</td><td>{{ item.cohort_id }}</td><td>{{ item.obligation_count }}</td>
+        <td>{{ item.imported_at | paris }}</td><td>{{ item.indexed_at | paris }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
   <section aria-labelledby="catalog-title">
     <h2 id="catalog-title">Catalogue candidates</h2>
     <dl class="stats">

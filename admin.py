@@ -8,10 +8,11 @@ from secrets import compare_digest, token_urlsafe
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from flask import Flask, abort, redirect, render_template, request, url_for
+from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
 import psycopg
 
 from legal.obligations.reconciliation import rows
+from legal.obligations import cohort_sync
 from legal.obligations.extraction_queue import STOP_FILE
 
 ROOT = Path(__file__).resolve().parent
@@ -154,6 +155,13 @@ def load_dashboard(dsn, selected):
                    count(*) FILTER (WHERE review_status='NEEDS_REVIEW') AS needs_review
             FROM legal_obligation GROUP BY jurisdiction ORDER BY jurisdiction
         """)
+        imports = []
+        if conn.execute("SELECT to_regclass('legal_cohort_import') IS NOT NULL").fetchone()[0]:
+            imports = rows(conn, """
+                SELECT origin, cohort_id, obligation_count, imported_at, indexed_at
+                FROM legal_cohort_import
+                ORDER BY imported_at DESC, cohort_id LIMIT 20
+            """)
     totals = {}
     for entry in progress:
         total = totals.setdefault(entry['provider'],
@@ -162,7 +170,31 @@ def load_dashboard(dsn, selected):
         for key in total:
             total[key] += entry[key]
     return dict(cohorts=cohorts, selected=selected, progress=progress, history=history,
-                failures=failures, catalog=catalog, totals=totals)
+                failures=failures, catalog=catalog, totals=totals, imports=imports)
+
+
+@app.get('/api/v1/cohorts')
+@app.get('/api/v1/cohorts/<cohort>/manifest')
+@app.get('/api/v1/cohorts/<cohort>/obligations', defaults={'include_records': True})
+def cohort_api(cohort=None, include_records=False):
+    dsn = os.getenv('DATABASE_DSN') or os.getenv('LEGAL_DSN')
+    if not dsn:
+        abort(503, 'PostgreSQL connection is unavailable.')
+    try:
+        with psycopg.connect(dsn, connect_timeout=3) as conn:
+            conn.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
+            conn.execute("SET LOCAL TIME ZONE 'UTC'")
+            conn.execute("SET LOCAL statement_timeout = '30s'")
+            if cohort is None:
+                result = dict(format=cohort_sync.FORMAT, cohorts=cohort_sync.list_cohorts(conn))
+            else:
+                result = cohort_sync.read_cohort(conn, cohort, include_records)
+    except psycopg.Error as error:
+        app.logger.warning('Cohort API unavailable (%s)', type(error).__name__)
+        abort(503, 'Cohort API unavailable. Check PostgreSQL and migration 031.')
+    if result is None:
+        abort(404)
+    return jsonify(result)
 
 
 @app.post('/queue/stop')

@@ -370,3 +370,48 @@ nohup env LEGAL_LLM_LOCAL_TIMEOUT=180 PYTHONPATH=. .venv/bin/python -u \
 ```
 
 La console actualise les données toutes les cinq secondes. Le signal d’arrêt cible la nouvelle commande `queue`. Les scripts lancés avec `run` gardent leur fonctionnement habituel.
+
+### Synchronisation des cohortes entre machines
+
+Appliquer la migration 031 sur la machine d’extraction et le serveur destinataire. Les deux bases doivent disposer des textes UE et FR et de leurs révisions correspondantes. Garder `admin.py` sur localhost. L’API expose `/api/v1/cohorts`, puis `/<cohorte>/manifest` ou `/<cohorte>/obligations` sous ce même chemin. Le manifeste couvre les obligations d’extraction et les obligations récupérées après rejeu. La synchronisation transmet les obligations et leurs runs. Les réponses brutes et les décisions de revue sont gérées localement. Un candidat nouvellement importé porte le statut `NEEDS_REVIEW`.
+
+Sur la machine d’extraction, appliquer la migration et relancer la console avec la connexion à la base source.
+
+```bash
+psql "${DATABASE_DSN:-$LEGAL_DSN}" -v ON_ERROR_STOP=1 -f migrations/031_cohort_sync.sql
+.venv/bin/python admin.py
+```
+
+Depuis le serveur destinataire, ouvrir un tunnel SSH depuis un terminal et garder cette session active. Remplacer `compte@machine-extraction` par l’adresse SSH de la machine d’extraction.
+
+```bash
+ssh -N -o ExitOnForwardFailure=yes \
+  -L 127.0.0.1:5501:127.0.0.1:5001 compte@machine-extraction
+```
+
+Dans un autre terminal sur le serveur, avec la connexion à sa base PostgreSQL, appliquer la migration et simuler le transfert d’une cohorte existante.
+
+```bash
+psql "${DATABASE_DSN:-$LEGAL_DSN}" -v ON_ERROR_STOP=1 -f migrations/031_cohort_sync.sql
+PYTHONPATH=. .venv/bin/python scripts/import_cohort_obligations.py \
+  --origin extraction-wsl --cohort r766-pilote
+```
+
+Ajouter `--execute` pour enregistrer l’import et indexer le catalogue. Retirer `--cohort` pour synchroniser toutes les cohortes. Conserver la même valeur de `--origin` pour les reprises de cette machine. Une cohorte dont l’empreinte est déjà enregistrée est ignorée. Si une publication ajoute des obligations à la cohorte, son empreinte change et la livraison suivante complète la base. Un conflit d’UUID ou de révision annule l’import de la cohorte concernée. Les autres cohortes peuvent être traitées lors de la même commande. Si l’indexation échoue, relancer la même commande pour reprendre l’indexation des imports en attente. La console du serveur présente les derniers imports et leur état d’indexation.
+
+### Synchronisation initiée depuis WSL 2
+
+Appliquer `migrations/031_cohort_sync.sql` aux deux bases si nécessaire. Sur le serveur destinataire, lancer le récepteur avec son DSN PostgreSQL, et configurer le proxy HTTPS du serveur pour transmettre `/api/v1/sync/` vers `127.0.0.1:5501`. Configurer la même valeur de `LEGAL_SYNC_TOKEN` dans les environnements du récepteur et de l’émetteur.
+
+```bash
+PYTHONPATH=. .venv/bin/python sync_receiver.py
+```
+
+Dans WSL, avec le DSN de la base source, afficher le plan pour une cohorte.
+
+```bash
+PYTHONPATH=. .venv/bin/python scripts/push_cohort_obligations.py \
+  --url https://serveur.example --origin extraction-wsl --cohort r766-pilote
+```
+
+Ajouter `--execute` pour importer et indexer. Retirer `--cohort` pour toutes les cohortes. Le serveur compare les empreintes des cohortes, puis demande uniquement les UUID d’obligation manquants. Il vérifie les révisions des textes avant d’enregistrer chaque cohorte dans une transaction. En cas d’interruption, relancer avec la même valeur de `--origin`. La console `admin.py` reste accessible sur localhost.
