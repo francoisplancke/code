@@ -18,7 +18,7 @@ def safe_dsn(dsn: str) -> str:
 class PostgresDatabase:
     """Petit adaptateur de connexion PostgreSQL, injectable pour les tests."""
 
-    def __init__(self, dsn: str, connection: Any | None = None):
+    def __init__(self, dsn: str, connection: Any | None = None, *, autocommit: bool = False):
         self.dsn = dsn
         if connection is not None:
             self.connection = connection
@@ -32,8 +32,12 @@ class PostgresDatabase:
                 'Modules PostgreSQL manquants. Installez "psycopg[binary]" et pgvector.'
             ) from exc
 
-        self.connection = psycopg.connect(dsn)
-        register_vector(self.connection)
+        self.connection = psycopg.connect(dsn, autocommit=autocommit)
+        try:
+            register_vector(self.connection)
+        except BaseException:
+            self.close()
+            raise
 
     def close(self) -> None:
         if self.connection is not None:

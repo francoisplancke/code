@@ -16,6 +16,8 @@ from __future__ import annotations
 import os
 from flask import Flask, abort, render_template, request
 
+from legal.db.flask_connection import FlaskPostgresConnection
+from legal.db.postgres import PostgresDatabase
 from search_interactive import LegiSearch, _format_chemin_hierarchique
 from legal.eu.ui_routes_postgres import register_eu_routes
 from legal.eu.postgres_search import EuPostgresSearch
@@ -88,12 +90,14 @@ TEXT_TYPE_LABELS = {
 
 
 print("⚡ Initialisation du moteur de recherche LEGI...")
-searcher = LegiSearch(
-    model_path=MODEL_NAME,
-    dsn=DSN,
-    device=DEVICE,
-    etat=ETAT,
-)
+with app.app_context():
+    searcher = LegiSearch(
+        model_path=MODEL_NAME,
+        dsn=DSN,
+        device=DEVICE,
+        etat=ETAT,
+        database=PostgresDatabase(DSN, connection=FlaskPostgresConnection(app, DSN)),
+    )
 
 
 # R7.3.2 - PostgreSQL is the backend for both corpora.
@@ -218,7 +222,7 @@ def _get_text_types():
     ]
 
 def _ensure_query_log_schema():
-    with searcher.conn.cursor() as cur:
+    with searcher.conn.cursor() as cur, searcher.conn.transaction():
         cur.execute("""
             CREATE TABLE IF NOT EXISTS search_query_log (
                 id BIGSERIAL PRIMARY KEY,
@@ -231,7 +235,6 @@ def _ensure_query_log_schema():
             CREATE INDEX IF NOT EXISTS search_query_log_created_at_idx
             ON search_query_log (created_at)
         """)
-    searcher.conn.commit()
 
 
 def _purge_old_query_logs():
@@ -240,7 +243,6 @@ def _purge_old_query_logs():
             DELETE FROM search_query_log
             WHERE created_at < now() - (%s * interval '1 day')
         """, (QUERY_LOG_RETENTION_DAYS,))
-    searcher.conn.commit()
 
 
 def _log_search_query(query: str):
@@ -252,11 +254,11 @@ def _log_search_query(query: str):
             request.headers, request.remote_addr,
             trust_cloudfront=os.environ.get("LEGAL_TRUST_CLOUDFRONT_VIEWER_ADDRESS", "1").lower() in ("1", "true", "yes"),
         )))
-    searcher.conn.commit()
 
 
-_ensure_query_log_schema()
-_purge_old_query_logs()
+with app.app_context():
+    _ensure_query_log_schema()
+    _purge_old_query_logs()
 
 
 @app.route("/", methods=["GET", "POST"])
